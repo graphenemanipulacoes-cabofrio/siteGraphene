@@ -41,7 +41,7 @@ Dados fixos da empresa (CNPJ, endereço, horários, responsável técnico) ficam
 - Verificação: `node scripts/verify-admin-app.mjs`.
 
 ## Pagamento no site (Pix e cartão)
-- Pedido do dono em 26/11/2026: pagar em `/checkout` sem sair do site. **Ainda não publicado**: a migração `20261126120000_checkout_no_site.sql` não foi aplicada e as funções não foram publicadas (ordem em "Publicação do pagamento no site"). A migração muda a confirmação de pagamento e precisa do "sim" do dono.
+- Pedido do dono em 26/11/2026: pagar em `/checkout` sem sair do site. **Publicado com o modo vazio** (Checkout Pro para os clientes) em 30/11/2026; falta ligar o modo e testar (ordem e situação em "Publicação do pagamento no site").
 - **Chave de modo** (segredo `MERCADO_PAGO_CHECKOUT_MODE` das Edge Functions): vazio ou `redirect` = Checkout Pro de sempre (padrão); `brick_staff` = pagamento no site só para a equipe (`current_staff_role` admin, farmacêutico ou balcão); `brick` = todos. Voltar para `redirect` é a chave de emergência, sem build. O Checkout Pro fica como reserva por 60 dias depois de ligar `brick`.
 - **Public Key** no segredo `MERCADO_PAGO_PUBLIC_KEY` (formato `APP_USR-…` ou `TEST-…`), da mesma aplicação do Access Token e da assinatura do webhook. A `create-checkout` e a ação `status` a devolvem ao navegador; nunca em `VITE_*` nem em arquivo. `MERCADO_PAGO_MAX_INSTALLMENTS` é opcional (1 a 12; sem ele, 12).
 - **Pix próprio, fora do Brick:** "Pagar com Pix" chama `process-payment` (`pay`, `method: 'pix'`) sem carregar o SDK. O servidor usa o CPF, o e-mail da conta e o valor do pedido e pede prazo de 35 minutos; a tela (`PixPanel`) mostra o QR (`data:`), o copia e cola com botão de copiar e o prazo vindo do `date_of_expiration` do Mercado Pago, e consulta o pedido até pagar ou vencer (`useOrderPaymentStatus`, `src/utils/paymentPoller.js`). O `ticket_url` não é usado.
@@ -176,7 +176,8 @@ Dados fixos da empresa (CNPJ, endereço, horários, responsável técnico) ficam
 - O repositório é público: nunca colocar dados ou backups sem criptografia nos logs ou artefatos do Actions. O Storage (receitas e fotos) não entra no backup.
 
 ## Publicação do pagamento no site
-Nada disso foi feito ainda. Em ordem, e só com o "sim" do dono para a migração:
+Situação em 30/11/2026: passos 1 a 3 feitos (migração aplicada; `process-payment` publicada pelo editor com "Verify JWT" desligado; site publicado). Aplicação nova do Mercado Pago criada na conta MEDEIROS CORDEIRO FARMACIA LTDA (Checkout Transparente) e a Public Key dela já está em `MERCADO_PAGO_PUBLIC_KEY`. Falta trocar `MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_WEBHOOK_SECRET` pelos dessa mesma aplicação (e cadastrar nela o webhook de Pagamentos), conferir a chave Pix e seguir do passo 4 (`brick_staff`).
+Em ordem:
 1. Conferir que nenhuma migração nova mexeu em `orders` ou `payment_events` e aplicar `20261126120000_checkout_no_site.sql`. Sem ela, o webhook novo responde 500 a todo aviso e a lista de pedidos e o Financeiro do admin quebram.
 2. Publicar as funções com o modo vazio (nada muda para o cliente): `payment-webhook`, `admin-orders`, `create-checkout` e `process-payment` (nova). Pelo painel, "Verify JWT" desligado nas três de pagamento.
 3. Publicar o site (Vercel) com a CSP nova. Ligar `brick` antes disso quebraria o site antigo em cache, que só entende `paymentUrl`.
