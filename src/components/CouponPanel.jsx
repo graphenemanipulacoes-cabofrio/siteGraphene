@@ -3,6 +3,7 @@ import { Check, LoaderCircle, TicketPercent, X } from 'lucide-react';
 import { useCoupon } from '../context/CouponContext';
 import { normalizeCoupon, searchCoupons } from '../lib/couponsApi';
 import { money } from '../utils/commerce';
+import { partnerFirstName } from '../utils/couponDisplay';
 import '../styles/coupons.css';
 
 const discountLabel = coupon => coupon.discountType === 'percentage' ? `${coupon.discountValue}% de desconto` : `${money(coupon.discountValue)} de desconto`;
@@ -18,11 +19,24 @@ export function SavedCoupon({ code, disabled = false, onUse, onForget }) {
     </div>;
 }
 
-export default function CouponPanel({ disabled = false }) {
+// Cupom já aplicado: uma linha curta, sem repetir o quadro inteiro em cada tela.
+function AppliedCoupon({ coupon, disabled, onRemove }) {
+    const name = partnerFirstName(coupon.partnerName);
+    const value = coupon.discountAmount > 0 ? `− ${money(coupon.discountAmount)}` : discountLabel(coupon);
+    return <div className="coupon-line" role="status">
+        <Check size={18} aria-hidden="true" />
+        <span><strong>Cupom {coupon.code} aplicado</strong><small>{value}{name ? ` · Indicação de ${name}` : ''}</small></span>
+        <button type="button" className="coupon-line-remove" disabled={disabled} onClick={onRemove}>Remover</button>
+    </div>;
+}
+
+// collapsible (entrega): sem cupom aplicado, só um link "Tem cupom de desconto?" que abre o quadro.
+export default function CouponPanel({ disabled = false, collapsible = false }) {
     const { userId, code, draft, edit, coupon, checking, error, apply, remove, saved, forget } = useCoupon();
     const [focused, setFocused] = useState(false);
     const [active, setActive] = useState(-1);
     const [search, setSearch] = useState(null);
+    const [expanded, setExpanded] = useState(false);
     const id = useId();
     const root = useRef(null);
     const query = draft.trim();
@@ -57,6 +71,12 @@ export default function CouponPanel({ disabled = false }) {
             else applyDraft();
         } else if (event.key === 'Escape') { setFocused(false); setActive(-1); }
     };
+
+    if (coupon && !checking && !error && code === coupon.code && query === code) return <AppliedCoupon coupon={coupon} disabled={disabled} onRemove={() => { remove(); setFocused(false); }} />;
+    // Busca digitada, validação ou erro ficam sempre à vista, para a pessoa não ficar presa sem saber por quê.
+    if (collapsible && !expanded && !query && !code && !checking && !error) return <button type="button" className="coupon-toggle" disabled={disabled} aria-expanded="false" onClick={() => setExpanded(true)}>
+        <TicketPercent size={17} aria-hidden="true" /> Tem cupom de desconto? <span>Adicionar</span>
+    </button>;
 
     return <section className={`coupon-panel${coupon ? ' is-applied' : ''}`} aria-labelledby={`${id}-title`} ref={root}
         onBlur={event => { if (!root.current?.contains(event.relatedTarget)) setFocused(false); }}>

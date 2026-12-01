@@ -14,6 +14,7 @@ import { pendingPaymentFrom } from '../utils/paymentViews';
 import { money, validCpf } from '../utils/commerce';
 import { isAdminPreview } from '../utils/adminPreview';
 import { variantText } from '../utils/productOptions';
+import { deliveryFromOrder, fillEmpty } from '../utils/lastDelivery';
 import { FreeShippingProgress } from '../components/ShippingEstimator';
 import { STORE_ADDRESS, cleanZip, deliveryText, formatZip, lookupAddress, useShippingConfig, useShippingQuote } from '../utils/shipping';
 import '../styles/purchase.css';
@@ -106,6 +107,25 @@ function CustomerCheckout() {
         })();
         return () => { active = false; };
     }, [customerId, preview, navigate]);
+    // Compra de novo: preenche só os campos vazios com os dados da última compra (pedido lido pela própria conta).
+    const [prefilled, setPrefilled] = useState(false);
+    useEffect(() => {
+        if (!customerId || preview) return undefined;
+        let active = true;
+        (async () => {
+            // Consulta opcional: sem resposta, o formulário segue vazio como antes.
+            try {
+                const { data, error: lastError } = await supabase.from('orders').select('shipping_address,customer_document')
+                    .eq('customer_id', customerId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+                if (!active || lastError || !data) return;
+                const saved = deliveryFromOrder(data);
+                if (!saved || !(saved.name || saved.cpf || saved.phone || saved.zip)) return;
+                setForm(current => fillEmpty(current, saved).form);
+                setPrefilled(true);
+            } catch { /* Ver acima. */ }
+        })();
+        return () => { active = false; };
+    }, [customerId, preview]);
     const showError = message => {
         setError(message);
         requestAnimationFrame(() => errorRef.current?.focus());
@@ -219,7 +239,7 @@ function CustomerCheckout() {
         {!authReady || !cartReady ? <div className="purchase-empty" role="status">Carregando sua conta e seu carrinho…</div> : !cart.length && !preview ? <div className="purchase-empty"><h2>Seu carrinho está vazio</h2><Link to="/produtos" className="purchase-primary">Escolher produtos</Link></div> : !customer && !preview ? <Navigate to="/entrar" replace state={{ returnTo: '/checkout', intent: 'checkout' }} /> :
         <div className="purchase-layout">
             <div className="purchase-cart-main">
-                {!review && <CouponPanel disabled={loading} />}
+                {!review && <CouponPanel disabled={loading} collapsible />}
                 {review ? <div className="purchase-card purchase-form">
                     <div className="purchase-section-title"><MapPin size={20}/><h2>Entregar para</h2><button className="purchase-text-link" onClick={() => leaveReview(() => setReview(null))}>Alterar</button></div>
                     <address className="purchase-address"><strong>{form.name}</strong><span>{form.address}, {form.number}{form.complement ? ` · ${form.complement}` : ''}</span><span>{form.neighborhood} · {form.city}/{form.state}</span><span>CEP {formatZip(form.zip)} · {form.phone}</span></address>
@@ -246,6 +266,7 @@ function CustomerCheckout() {
                 </div> : <form id="purchase-delivery" className="purchase-card purchase-form" onSubmit={submit}>
                     <fieldset disabled={loading}><legend className="sr-only">Dados de entrega</legend>
                     <div className="purchase-section-title"><MapPin size={20}/><h2>Endereço de entrega</h2></div>
+                    {prefilled && <p className="purchase-hint" role="status"><Check size={14}/> Preenchemos com os dados da sua última compra. Confira e mude o que precisar.</p>}
                     <div className="purchase-fields">
                         <label>CEP<input name="zip" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" maxLength={9} value={form.zip} onChange={event => setForm(current => ({ ...current, zip: formatZip(event.target.value) }))} required /></label>
                         <p className="purchase-zip-status" aria-live="polite">{addressLookup === 'loading' ? 'Buscando endereço…' : addressLookup === 'manual' ? 'Não achamos o endereço deste CEP. Preencha abaixo.' : <a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noreferrer">Não sei meu CEP</a>}</p>

@@ -29,12 +29,23 @@ const render = async path => {
     return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Component)));
 };
 try {
+    // Cupom aplicado: uma linha curta no carrinho e na entrega, sem repetir o quadro inteiro.
     const cart = await render('/src/pages/CartPage.jsx');
-    assert.ok(cart.indexOf('Tem cupom de um parceiro?') < cart.indexOf('Produto sintético'));
-    assert.ok(cart.includes('SYNTHETIC15 aplicado')); assert.ok(cart.includes('85,00')); assert.ok(!cart.includes('<details class="purchase-coupon"'));
+    assert.ok(cart.includes('coupon-line') && cart.indexOf('Cupom SYNTHETIC15 aplicado') < cart.indexOf('Produto sintético'), 'carrinho: linha do cupom antes dos produtos');
+    assert.ok(cart.includes('85,00')); assert.ok(!cart.includes('Tem cupom de desconto?')); assert.ok(!cart.includes('aria-autocomplete="list"'));
     const checkout = await render('/src/pages/CheckoutPage.jsx');
-    assert.ok(checkout.indexOf('Tem cupom de um parceiro?') < checkout.indexOf('Endereço de entrega'));
-    assert.ok(checkout.includes('aria-autocomplete="list"')); assert.ok(checkout.includes('autoCapitalize="characters"')); assert.ok(checkout.includes('Cupom SYNTHETIC15'));
+    assert.ok(checkout.includes('coupon-line') && checkout.indexOf('Cupom SYNTHETIC15 aplicado') < checkout.indexOf('Endereço de entrega'), 'entrega: linha do cupom');
+    assert.ok(!checkout.includes('Tem cupom de desconto?')); assert.ok(!checkout.includes('aria-autocomplete="list"')); assert.ok(checkout.includes('Cupom SYNTHETIC15'));
+    // Sem cupom: o carrinho mostra o quadro (com o cupom salvo como sugestão); a entrega, só um link que abre o quadro.
+    selection = { ...selection, code: '', draft: '', coupon: null, saved: 'SALVO10' }; server.moduleGraph.invalidateAll();
+    const cartEmpty = await render('/src/pages/CartPage.jsx');
+    assert.ok(cartEmpty.includes('Tem cupom de desconto?') && cartEmpty.includes('aria-autocomplete="list"') && cartEmpty.includes('autoCapitalize="characters"') && cartEmpty.includes('SALVO10'));
+    const checkoutEmpty = await render('/src/pages/CheckoutPage.jsx');
+    assert.ok(checkoutEmpty.includes('class="coupon-toggle"') && checkoutEmpty.includes('aria-expanded="false"'), 'entrega: cupom recolhido');
+    assert.ok(!checkoutEmpty.includes('aria-autocomplete="list"') && !checkoutEmpty.includes('SALVO10'), 'entrega: sem quadro nem cupom salvo');
+    selection = { ...selection, draft: 'DIGITADO' }; server.moduleGraph.invalidateAll();
+    assert.ok((await render('/src/pages/CheckoutPage.jsx')).includes('aria-autocomplete="list"'), 'entrega: busca digitada fica à vista');
+    selection = { ...selection, code: coupon.code, draft: coupon.code, coupon, saved: undefined }; server.moduleGraph.invalidateAll();
     // O SDK do Mercado Pago nunca entra no checkout pelo topo do módulo: só o pagamento, sob demanda.
     const checkoutSource = readFileSync('src/pages/CheckoutPage.jsx', 'utf8');
     assert.doesNotMatch(checkoutSource, /from\s+['"]@mercadopago\//, 'CheckoutPage não importa o SDK do Mercado Pago');
