@@ -100,6 +100,7 @@ const modules = {
   'partner-results': read('supabase/functions/_shared/partner-results.ts'),
   'customer-insights': read('supabase/functions/_shared/customer-insights.ts'),
   'mercado-pago': read('supabase/functions/_shared/mercado-pago.ts'),
+  'order-notifications': read('supabase/functions/_shared/order-notifications.ts'),
   http: read('supabase/functions/_shared/http.ts'),
 };
 const supabase = new SyntheticModule(['createClient'], function () { this.setExport('createClient', () => client); }, { context });

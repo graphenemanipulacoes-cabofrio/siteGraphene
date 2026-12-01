@@ -8,7 +8,7 @@ const base = 'supabase/functions/';
 const shared = name => readFileSync(base + `_shared/${name}.ts`, 'utf8');
 const http = shared('http');
 const security = shared('counter-security');
-const optional = { 'partner-results': shared('partner-results'), 'customer-insights': shared('customer-insights'), 'mercado-pago': shared('mercado-pago') };
+const optional = { 'partner-results': shared('partner-results'), 'customer-insights': shared('customer-insights'), 'mercado-pago': shared('mercado-pago'), 'order-notifications': shared('order-notifications') };
 const names = ['balcao-api', 'admin-login', 'admin-orders', 'partner-portal', 'partner-register', 'receita-intake', 'customer-signup', 'create-checkout', 'payment-webhook', 'process-payment'];
 // Shared modules must stay self-contained: the bundle only concatenates them.
 for (const [name, source] of Object.entries({ http, 'counter-security': security, ...optional })) {

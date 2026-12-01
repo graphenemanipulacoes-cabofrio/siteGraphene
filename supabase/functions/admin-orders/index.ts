@@ -4,6 +4,7 @@ import { ensureAuthAccount, hashToken, logAdminAction, normalizeEmail, requestId
 import { buildPartnerReport, monthKey, todayInBrazil } from '../_shared/partner-results.ts';
 import { buildCustomerReport, customerKeyPattern } from '../_shared/customer-insights.ts';
 import { mpFetch, mpInProcessRefundsHeader, mpPaymentIdPattern, normalizePayment } from '../_shared/mercado-pago.ts';
+import { notifyOrderPaid, orderEmailConfigured } from '../_shared/order-notifications.ts';
 
 const sha256 = hashToken;
 const clean = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -184,6 +185,28 @@ Deno.serve(async (req: Request) => {
       const { error } = await admin.from('solicitacoes').delete().eq('id', requestId);
       if (error) return json({ error: 'unable_to_delete_request' }, 500, origin);
       return json({ ok: true }, 200, origin);
+    }
+
+    if (body.action === 'paid_orders_summary') {
+      const { data: rows, error } = await admin.from('orders')
+        .select('id,total,paid_at,created_at,payment_method,payment_details,shipping_address')
+        .eq('payment_status', 'paid')
+        .eq('status', 'paid')
+        .order('paid_at', { ascending: false, nullsFirst: false })
+        .limit(25);
+      if (error) return json({ error: 'unable_to_load_orders' }, 500, origin);
+      const list = (rows || []).map((row: Record<string, unknown>) => {
+        const address = row.shipping_address && typeof row.shipping_address === 'object' ? row.shipping_address as Record<string, unknown> : {};
+        return {
+          id: row.id,
+          total: row.total,
+          paid_at: row.paid_at || row.created_at,
+          payment_method: row.payment_method,
+          payment_details: row.payment_details,
+          customer_name: typeof address.name === 'string' ? address.name : '',
+        };
+      });
+      return json({ count: list.length, latest: list, emailConfigured: orderEmailConfigured() }, 200, origin);
     }
 
     if (body.action === 'list') {
@@ -776,6 +799,7 @@ Deno.serve(async (req: Request) => {
           if (['invalid_payment', 'attempt_conflict'].includes(String(error.message))) { applied.push({ paymentId: payment.id, decision: 'ignored' }); continue; }
           return json({ error: 'internal_error' }, 500, origin);
         }
+        if (data?.decision === 'paid' && data?.order_id) await notifyOrderPaid(admin, String(data.order_id));
         applied.push({ paymentId: payment.id, decision: String(data?.decision || '') });
       }
       // Tentativas 'creating' antigas que o Mercado Pago não tem: viram erro e liberam o pedido.

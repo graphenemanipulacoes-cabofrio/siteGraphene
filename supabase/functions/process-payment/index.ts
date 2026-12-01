@@ -5,6 +5,7 @@ import {
   brickEnabledFor, brickSettings, checkoutModeSetting, itemsTotalCents, maxInstallmentsSetting, mpCauseCodes, mpCompact, mpDigits, mpFetch,
   mpPaymentIdPattern, mpSafeCode, normalizePayment, phoneParts, pixExpiration, providerItems, splitName,
 } from '../_shared/mercado-pago.ts';
+import { notifyOrderPaid } from '../_shared/order-notifications.ts';
 
 // Pagamento no próprio site (cartão de crédito pelo Payment Brick e Pix próprio), com a conta do cliente.
 // Ações: pay (cria ou repete uma tentativa), status (retoma o pagamento e serve de reserva para o aviso)
@@ -143,6 +144,7 @@ Deno.serve(async (req: Request) => {
         log('payment_apply_failed', { orderId, paymentId: String(mp?.id ?? fallbackId), code });
         return { data: null, code };
       }
+      if (data.decision === 'paid' && data.order_id) await notifyOrderPaid(admin, String(data.order_id));
       return { data, code: '' };
     };
     const readState = async () => {

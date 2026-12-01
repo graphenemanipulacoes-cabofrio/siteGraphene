@@ -65,7 +65,7 @@ const context = createContext({
   Deno: { env: { get: key => env.get(key) }, serve: fn => { handler = fn; } },
 });
 const read = path => new SourceTextModule(stripTypeScriptTypes(readFileSync(path, 'utf8')), { context });
-const shared = { 'counter-security': read('supabase/functions/_shared/counter-security.ts'), 'mercado-pago': read('supabase/functions/_shared/mercado-pago.ts') };
+const shared = { 'counter-security': read('supabase/functions/_shared/counter-security.ts'), 'mercado-pago': read('supabase/functions/_shared/mercado-pago.ts'), 'order-notifications': read('supabase/functions/_shared/order-notifications.ts') };
 const supabase = new SyntheticModule(['createClient'], function () { this.setExport('createClient', () => client); }, { context });
 const main = read('supabase/functions/payment-webhook/index.ts');
 await main.link(specifier => {

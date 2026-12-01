@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Package, PackageCheck, MessageCircle, FileText, LogOut, X, Trash2, RotateCcw, Archive, ArrowLeft, Users, Shield, ExternalLink, WalletCards, Eye, UserRound, ShoppingBag, Monitor, FlaskConical, LayoutGrid, Truck, Scale, Download } from 'lucide-react';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -21,6 +21,7 @@ import PrescriptionFiles from '../components/PrescriptionFiles';
 import { hasAttachments } from '../utils/prescriptionFiles';
 import { getSession, destroySession } from '../utils/security';
 import { ensureAdminSession } from '../lib/accountAuth';
+import { browserNotificationState, diffNewPaidOrders, paidOrderAlertText, playOrderAlertChime } from '../utils/orderAlerts';
 
 const auditLabels = {
     add_admin: 'Adicionou administrador', delete_admin: 'Removeu administrador',
@@ -49,6 +50,10 @@ const Admin = () => {
     // App do painel no celular: manifesto e service worker só enquanto o /admin está aberto.
     const install = useAdminInstall();
     const [installOpen, setInstallOpen] = useState(() => !installCardHidden());
+    const [paidSummary, setPaidSummary] = useState({ count: 0, latest: [], emailConfigured: null });
+    const [focusOrderId, setFocusOrderId] = useState('');
+    const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
+    const knownPaidIds = useRef(null);
     useEffect(() => attachAdminApp(), []);
 
     const invokeAdmin = useCallback(async (body) => {
@@ -107,6 +112,72 @@ const Admin = () => {
         }
         return undefined;
     }, [view, fetchRequests]);
+
+    const openPaidOrder = useCallback(orderId => {
+        setFocusOrderId(orderId);
+        setView('orders');
+        setExpandedId(null);
+    }, []);
+
+    // Aviso de pedido pago em tempo real no painel (desktop e app no celular).
+    const checkPaidOrders = useCallback(async () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        const session = getSession();
+        if (!session?.token) return;
+        try {
+            const { data, error } = await supabase.functions.invoke('admin-orders', {
+                body: { action: 'paid_orders_summary' },
+                headers: { 'x-admin-token': session.token },
+            });
+            if (error || !data || data.error) return;
+            const latest = Array.isArray(data.latest) ? data.latest : [];
+            const { nextIds, added } = diffNewPaidOrders(knownPaidIds.current, latest);
+            knownPaidIds.current = nextIds;
+            setPaidSummary({
+                count: Number(data.count || 0),
+                latest,
+                emailConfigured: typeof data.emailConfigured === 'boolean' ? data.emailConfigured : null,
+            });
+            if (added.length) {
+                playOrderAlertChime();
+                setOrdersRefreshKey(current => current + 1);
+                added.slice(0, 3).forEach(order => {
+                    const alert = paidOrderAlertText(order);
+                    toast.success(alert.title, {
+                        description: alert.description,
+                        duration: 15000,
+                        action: { label: 'Ver pedido', onClick: () => openPaidOrder(order.id) },
+                    });
+                    if (browserNotificationState() === 'granted') {
+                        try {
+                            const nativeAlert = new window.Notification(alert.title, { body: alert.description, tag: `graphene-order-${order.id}` });
+                            nativeAlert.onclick = () => { window.focus(); openPaidOrder(order.id); };
+                        } catch { /* Notificação do aparelho é opcional. */ }
+                    }
+                });
+            }
+        } catch { /* Consulta periódica silenciosa para não incomodar quando a internet oscila. */ }
+    }, [openPaidOrder]);
+
+    useEffect(() => {
+        const start = window.setTimeout(checkPaidOrders, 400);
+        const timer = window.setInterval(checkPaidOrders, 30_000);
+        const onVisible = () => { if (document.visibilityState === 'visible') checkPaidOrders(); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            window.clearTimeout(start);
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, [checkPaidOrders]);
+
+    useEffect(() => {
+        const previous = document.title;
+        if (paidSummary.count > 0) {
+            document.title = `(${paidSummary.count}) ${paidSummary.count === 1 ? 'Pedido pago' : 'Pedidos pagos'} · Graphène Admin`;
+        }
+        return () => { document.title = previous; };
+    }, [paidSummary.count]);
 
     const fetchAdmins = useCallback(async () => {
         try {
@@ -240,6 +311,8 @@ const Admin = () => {
                 .admin-nav-link:hover { background:rgba(255,255,255,.055)!important; color:#fff!important; transform:none!important; }
                 .admin-nav-link.active { background:linear-gradient(90deg, rgba(34,199,232,.17), rgba(34,199,232,.04))!important; border-color:rgba(34,199,232,.18)!important; color:#8ce8f8!important; box-shadow:inset 3px 0 0 #22c7e8!important; }
                 .admin-nav-link.active svg { color:#22c7e8; }
+                .admin-nav-badge { margin-left:auto; min-width:21px; height:21px; padding:0 6px; border-radius:999px; display:inline-grid; place-items:center; background:#22c7e8; color:#031319; font-size:.68rem; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+                .nav-item .admin-nav-badge { margin-left:2px; min-width:18px; height:18px; padding:0 5px; font-size:.63rem; }
                 .admin-sidebar-footer { border-top:1px solid rgba(203,213,225,.09); padding:15px 4px 0; }
                 .admin-logout { width:100%; justify-content:flex-start!important; padding:10px 12px!important; border-radius:10px!important; color:#9fafc1!important; background:transparent!important; border:1px solid transparent!important; box-shadow:none!important; }
                 .admin-logout:hover { color:#fda4af!important; background:rgba(251,113,133,.08)!important; transform:none!important; }
@@ -328,6 +401,7 @@ const Admin = () => {
                 <div className={`nav-item ${view === 'orders' ? 'active' : ''}`} onClick={() => setView('orders')}>
                     <PackageCheck size={22} />
                     <span>Pedidos</span>
+                    {paidSummary.count > 0 && <b className="admin-nav-badge" aria-label={`${paidSummary.count} pagos aguardando preparo`}>{paidSummary.count}</b>}
                 </div>
                 <div className={`nav-item ${view === 'finance' ? 'active' : ''}`} onClick={() => setView('finance')}>
                     <WalletCards size={22} />
@@ -395,6 +469,7 @@ const Admin = () => {
                         onClick={() => { setView('orders'); setExpandedId(null); }}
                     >
                         <PackageCheck size={18} /> Pedidos e Entregas
+                        {paidSummary.count > 0 && <b className="admin-nav-badge" aria-label={`${paidSummary.count} pagos aguardando preparo`}>{paidSummary.count}</b>}
                     </Button>
                     <Button
                         variant="ghost"
@@ -501,7 +576,14 @@ const Admin = () => {
                 </header>
 
                 {view === 'orders' ? (
-                    <AdminOrders onUnauthorized={handleUnauthorized} />
+                    <AdminOrders
+                        onUnauthorized={handleUnauthorized}
+                        focusOrderId={focusOrderId}
+                        onFocusHandled={() => setFocusOrderId('')}
+                        refreshSignal={ordersRefreshKey}
+                        emailConfigured={paidSummary.emailConfigured}
+                        onOrdersChanged={checkPaidOrders}
+                    />
                 ) : view === 'counter' ? (
                     <AdminCounterAccess onUnauthorized={handleUnauthorized} />
                 ) : view === 'finance' ? (

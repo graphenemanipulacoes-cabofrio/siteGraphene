@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { toHex, uuidPattern } from '../_shared/counter-security.ts';
 import { mpFetch, mpPaymentIdPattern, normalizePayment } from '../_shared/mercado-pago.ts';
+import { notifyOrderPaid } from '../_shared/order-notifications.ts';
 
 // Aviso do Mercado Pago (Webhooks: ?data.id=<pagamento>&type=payment, com x-signature).
 // Toda decisão sobre o pedido fica na RPC apply_mp_payment, que trava o pedido, segue a precedência
@@ -59,6 +60,7 @@ Deno.serve(async (req: Request) => {
       return reply('database_error', 500);
     }
     if (!applied || applied.decision === 'unknown_order') return reply('ignored', 200);
+    if (applied.decision === 'paid' && applied.order_id) await notifyOrderPaid(admin, String(applied.order_id));
     return reply('ok', 200);
   } catch {
     console.error('payment_webhook_failed', { code: 'internal_error' });

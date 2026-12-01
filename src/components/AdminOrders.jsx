@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, ClipboardList, CreditCard, ExternalLink, FileText, LoaderCircle, MapPin, PackageCheck, RefreshCw, RotateCcw, Search, TriangleAlert, Truck, UserRound } from 'lucide-react';
+import { Bell, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, CreditCard, ExternalLink, FileText, LoaderCircle, MapPin, PackageCheck, RefreshCw, RotateCcw, Search, TriangleAlert, Truck, UserRound } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { getSession } from '../utils/security';
 import { safeLink } from '../utils/counter';
 import { canRefund, refundErrorMessage } from '../utils/refund';
+import { browserNotificationState } from '../utils/orderAlerts';
 import { toast } from 'sonner';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -26,7 +27,7 @@ const reconcileMessages = {
 };
 const statusOptions = Object.entries(statusMap);
 
-const AdminOrders = ({ onUnauthorized }) => {
+const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refreshSignal = 0, emailConfigured = null, onOrdersChanged }) => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState('');
@@ -37,6 +38,7 @@ const AdminOrders = ({ onUnauthorized }) => {
     // Estorno: só um pedido por vez fica com a confirmação aberta.
     const [refund, setRefund] = useState({ orderId: '', reason: '', confirmed: false, busy: false });
     const [reconciling, setReconciling] = useState('');
+    const [notifyState, setNotifyState] = useState(() => browserNotificationState());
 
     const invoke = useCallback(async body => {
         const session = getSession();
@@ -71,7 +73,36 @@ const AdminOrders = ({ onUnauthorized }) => {
     useEffect(() => {
         const timer = window.setTimeout(loadOrders, 0);
         return () => window.clearTimeout(timer);
-    }, [loadOrders]);
+    }, [loadOrders, refreshSignal]);
+
+    useEffect(() => {
+        if (!focusOrderId || !orders.length) return;
+        const target = orders.find(order => order.id === focusOrderId);
+        if (!target) return;
+        const timer = window.setTimeout(() => {
+            setFilter('all');
+            setSearch('');
+            setExpanded(target.id);
+            setDrafts(current => current[target.id] ? current : ({ ...current, [target.id]: {
+                status: target.status, carrier: target.carrier || '', trackingCode: target.tracking_code || '',
+                invoiceNumber: target.invoice_number || '', invoiceUrl: target.invoice_url || '', adminNotes: target.admin_notes || ''
+            }}));
+            onFocusHandled?.();
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [focusOrderId, orders, onFocusHandled]);
+
+    const enableDeviceAlerts = async () => {
+        if (typeof window === 'undefined' || typeof window.Notification === 'undefined') return;
+        try {
+            const result = await window.Notification.requestPermission();
+            setNotifyState(result);
+            if (result === 'granted') toast.success('Avisos de novos pedidos pagos ativados neste aparelho.');
+            else if (result === 'denied') toast.error('As notificações estão bloqueadas no navegador. Libere nas configurações do site.');
+        } catch {
+            toast.error('Não foi possível ativar as notificações neste navegador.');
+        }
+    };
 
     const openOrder = order => {
         setExpanded(current => current === order.id ? '' : order.id);
@@ -97,6 +128,7 @@ const AdminOrders = ({ onUnauthorized }) => {
             return;
         }
         setOrders(current => current.map(item => item.id === order.id ? { ...item, ...data.order } : item));
+        onOrdersChanged?.();
         toast.success('Pedido e dados logísticos atualizados.');
     };
 
@@ -120,6 +152,7 @@ const AdminOrders = ({ onUnauthorized }) => {
         }
         setOrders(current => current.map(item => item.id === order.id ? { ...item, ...data.order } : item));
         setDrafts(current => ({ ...current, [order.id]: { ...current[order.id], status: data.order?.status || order.status } }));
+        onOrdersChanged?.();
         toast.success(`Estorno de ${money(data.amount ?? order.total)} feito. O valor volta ao cliente pelo mesmo meio de pagamento.`);
     };
 
@@ -133,7 +166,7 @@ const AdminOrders = ({ onUnauthorized }) => {
             if (data?.order) setOrders(current => current.map(item => item.id === order.id ? { ...item, ...data.order } : item));
             const applied = Array.isArray(data?.applied) ? data.applied.length : 0;
             toast.success(applied ? `Conferido: ${applied} pagamento(s) do Mercado Pago aplicados ao pedido.` : 'Conferido: o Mercado Pago não tem pagamento para este pedido.');
-            if (applied) loadOrders();
+            if (applied) { loadOrders(); onOrdersChanged?.(); }
         } catch {
             toast.error('Não foi possível conferir no Mercado Pago agora. Tente de novo em instantes.');
         } finally {
@@ -153,12 +186,27 @@ const AdminOrders = ({ onUnauthorized }) => {
 
     const summary = useMemo(() => ({
         paid: orders.filter(order => order.payment_status === 'paid').length,
+        waitingPrep: orders.filter(order => order.payment_status === 'paid' && order.status === 'paid').length,
         preparation: orders.filter(order => order.status === 'paid' || order.status === 'processing').length,
         shipped: orders.filter(order => order.status === 'shipped').length,
         total: orders.length
     }), [orders]);
 
     return <section className="admin-orders">
+        {(summary.waitingPrep > 0 || notifyState === 'default' || emailConfigured === false) && <div className="order-alerts-bar" role="status">
+            <div className="order-alerts-copy">
+                <Bell size={18} aria-hidden="true" />
+                <div>
+                    <strong>{summary.waitingPrep > 0 ? `${summary.waitingPrep} ${summary.waitingPrep === 1 ? 'pedido pago aguardando início do preparo' : 'pedidos pagos aguardando início do preparo'}` : 'Avisos de novos pedidos pagos'}</strong>
+                    <span>{emailConfigured === false ? 'O painel avisa na tela a cada 30 s. Para enviar e-mail automático ao cliente e à equipe, falta configurar o Resend nos segredos do Supabase.' : 'Novos pedidos pagos aparecem aqui automaticamente com aviso sonoro.'}</span>
+                </div>
+            </div>
+            <div className="order-alerts-actions">
+                {summary.waitingPrep > 0 && filter !== 'paid' && <button type="button" className="order-alert-btn is-primary" onClick={() => setFilter('paid')}>Ver pedidos pagos</button>}
+                {notifyState === 'default' && <button type="button" className="order-alert-btn" onClick={enableDeviceAlerts}><Bell size={14} aria-hidden="true" /> Ativar avisos neste aparelho</button>}
+            </div>
+        </div>}
+
         <div className="order-metrics">
             <article><ClipboardList/><div><strong>{summary.total}</strong><span>Pedidos</span></div></article>
             <article><CreditCard/><div><strong>{summary.paid}</strong><span>Pagos</span></div></article>
@@ -265,6 +313,17 @@ const styles = `
 .reconcile-open{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:9px 12px;border:1px solid rgba(103,220,243,.35);border-radius:8px;background:rgba(34,199,232,.08);color:#80e8f9;font-size:.74rem;font-weight:800;cursor:pointer}.reconcile-open:hover{background:rgba(34,199,232,.15)}.reconcile-open:disabled{opacity:.55;cursor:wait}
 .order-attempts{margin-bottom:12px;padding:17px;border:1px solid rgba(203,213,225,.1);border-radius:12px;background:rgba(5,14,26,.38)}.order-attempts>div{display:grid;grid-template-columns:110px 1fr 170px 140px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(203,213,225,.07);font-size:.76rem;color:#c4d0de}.order-attempts>div:last-child{border-bottom:0}.order-attempts small{color:#8d9db0;text-align:right}.attempt-approved{color:#65e7b5}.attempt-rejected,.attempt-cancelled,.attempt-error,.attempt-charged_back{color:#fda4af}.attempt-in_process,.attempt-in_mediation{color:#fcd36c}
 @media(max-width:680px){.order-attempts>div{grid-template-columns:1fr auto}.order-attempts small{text-align:left}}
+.order-alerts-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 16px;border:1px solid rgba(34,199,232,.32);border-radius:14px;background:linear-gradient(135deg,rgba(14,42,64,.85),rgba(9,24,39,.9))}
+.order-alerts-copy{display:flex;align-items:flex-start;gap:11px;min-width:0;flex:1}
+.order-alerts-copy svg{color:#67dcf3;flex-shrink:0;margin-top:2px}
+.order-alerts-copy div{display:grid;gap:3px}
+.order-alerts-copy strong{font-size:.86rem;color:#f8fafc}
+.order-alerts-copy span{font-size:.76rem;color:#a5b8cc;line-height:1.45}
+.order-alerts-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.order-alert-btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 13px;border-radius:9px;border:1px solid rgba(103,220,243,.35);background:rgba(34,199,232,.09);color:#9cecf8;font-size:.74rem;font-weight:800;cursor:pointer}
+.order-alert-btn:hover{background:rgba(34,199,232,.18)}
+.order-alert-btn.is-primary{border:0;background:#22c7e8;color:#031319}
+.order-alert-btn.is-primary:hover{background:#52d5f0}
 `;
 
 export default AdminOrders;

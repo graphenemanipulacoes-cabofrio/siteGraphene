@@ -208,3 +208,29 @@
 .purchase-related small{margin-top:auto;font-size:.8rem;color:var(--purchase-muted)}
 .purchase-related small b{font-size:.95rem;color:var(--purchase-ink)}
 @media(max-width:860px){.purchase-related ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.purchase-related{margin-top:44px}}
+
+/* Confirmação completa do pedido pago (/pedido/retorno) */
+.purchase-return.is-confirmed{max-width:720px;padding:34px;text-align:left;display:grid;gap:22px}
+.return-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.return-badge{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:#eaf4fb;color:var(--purchase-green);flex-shrink:0}
+.return-hero h1{margin:0;font-size:clamp(1.45rem,3vw,2rem)}
+.return-hero p{margin:8px 0 0}
+.return-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;padding:16px;border-radius:12px;background:#f5f8fa;border:1px solid var(--purchase-line)}
+.return-meta>div{display:grid;gap:3px}
+.return-meta span{font-size:.72rem;color:var(--purchase-muted)}
+.return-meta strong{font-size:.9rem;line-height:1.35}
+.return-block{padding-top:18px;border-top:1px solid var(--purchase-line);display:grid;gap:12px;align-content:start}
+.return-block h2{display:flex;align-items:center;gap:8px;font-size:.98rem;color:var(--purchase-ink)}
+.return-block h2 svg{color:var(--purchase-green);flex-shrink:0}
+.return-total{margin-bottom:0;padding-top:16px}
+.return-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:22px}
+.return-steps{margin:0}
+.return-tracking{margin:0;padding:10px 12px;border-radius:8px;background:#f2f7fb;border:1px solid #d6e6f0;font-size:.82rem!important;color:var(--purchase-ink)!important}
+.return-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.return-actions.is-compact{grid-template-columns:1fr}
+.purchase-return.is-confirmed .purchase-continue{margin-top:0}
+@media(max-width:700px){
+  .purchase-return.is-confirmed{padding:22px 18px;gap:18px}
+  .return-hero{grid-template-columns:1fr;gap:12px}
+  .return-grid,.return-actions{grid-template-columns:1fr}
+}
