@@ -38,7 +38,7 @@ const metaName = (name, content) => (content ? `<meta name="${name}" content="${
 const metaProperty = (property, content) => (content ? `<meta property="${property}" content="${escapeHtml(content)}" />` : '');
 const jsonLd = (id, data) => `<script id="${id}" type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 
-export function renderPage(shell, { title, description, canonical, robots = INDEX, image, structuredData = [], body }) {
+export function renderPage(shell, { title, description, canonical, robots = INDEX, image, structuredData = [], headTags = [], body }) {
     let html = shell;
     html = setHeadTag(html, /<title>[^<]*<\/title>/i, `<title>${escapeHtml(title)}</title>`);
     html = setHeadTag(html, /<meta name="description"[^>]*>/i, metaName('description', description));
@@ -52,6 +52,9 @@ export function renderPage(shell, { title, description, canonical, robots = INDE
     if (image) {
         html = setHeadTag(html, /<meta property="og:image"[^>]*>/i, metaProperty('og:image', image));
         html = setHeadTag(html, /<meta name="twitter:image"[^>]*>/i, metaName('twitter:image', image));
+    }
+    for (const tag of headTags) {
+        if (tag) html = html.replace('</head>', () => `  ${tag}\n</head>`);
     }
     for (const { id, data } of structuredData) html = setHeadTag(html, new RegExp(`<script id="${id}"[\\s\\S]*?</script>`), jsonLd(id, data));
     if (!body) return html;

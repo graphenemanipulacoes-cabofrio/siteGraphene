@@ -186,7 +186,7 @@
   .product-page .purchase-product{grid-template-columns:1fr;gap:22px}
   .product-page .purchase-product-photo{position:static}
   .purchase-buybox{padding:16px}
-  .product-page{padding-bottom:110px}
+  .product-page,.cart-page{padding-bottom:110px}
   .purchase-sticky{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--purchase-line);box-shadow:0 -6px 20px #182c3312}
   .purchase-sticky div{display:grid;min-width:0}
   .purchase-sticky small{font-size:.72rem;color:var(--purchase-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

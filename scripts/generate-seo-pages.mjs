@@ -8,12 +8,15 @@ import { renderLlmsTxt } from '../src/seo/llmsTxt.js';
 const dist = resolve('dist');
 const shell = readFileSync(resolve(dist, 'index.html'), 'utf8');
 
+const HOME_HERO_PRELOAD = '<link rel="preload" as="image" href="/assets/hero/pessoas/entrega-520.webp" imagesrcset="/assets/hero/pessoas/entrega-520.webp 520w, /assets/hero/pessoas/entrega-900.webp 900w" imagesizes="(max-width: 760px) 80vw, 460px" fetchpriority="high" />';
+
 function publicPage(pathname) {
   const structuredData = getBusinessStructuredData(pathname);
   return renderPage(shell, {
     ...pageMetadata[pathname],
     canonical: `${SITE_URL}${pathname}`,
     structuredData: structuredData ? [{ id: 'graphene-pharmacy-schema', data: structuredData }] : [],
+    headTags: pathname === '/' ? [HOME_HERO_PRELOAD] : [],
     body: pageBody(pathname),
   });
 }

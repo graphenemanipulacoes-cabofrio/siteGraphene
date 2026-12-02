@@ -60,15 +60,21 @@
 .product-coupon>div:last-child:not(:empty){grid-column:1/-1}
 .product-coupon-note{margin:0!important;font-size:.82rem!important;color:#33566a!important}
 .product-coupon-note.is-error{color:#932e39!important;font-weight:600}
-.product-coupon.is-applied{border-style:solid;border-color:#1f9d6f;background:linear-gradient(100deg,#e3f7ee,#f3fbf7)}
-.product-coupon.is-applied .product-coupon-icon{background:#087554}
+.product-coupon.is-applied{display:block;border-width:1px;border-style:solid;border-color:#1f9d6f;padding:12px 14px;background:#e8f7f0}
+.product-coupon-compact{display:flex;align-items:center;gap:10px;color:#075c3e}
+.product-coupon-compact>svg{flex-shrink:0}
+.product-coupon-compact>div{flex:1;min-width:0}
+.product-coupon-compact h2{margin:0;font-size:.86rem!important;line-height:1.35;color:#075c3e}
+.product-coupon-compact p{margin:2px 0 0;font-size:.77rem!important;line-height:1.4!important;color:#2c5947!important}
+.product-coupon-compact button{flex-shrink:0;min-height:40px;padding:0 10px;border:0;background:transparent;color:#0c5c89;font-size:.78rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* Preço com o desconto do cupom */
 .purchase-price-old{display:block;font-size:.9rem;color:var(--purchase-muted);text-decoration:line-through}
 .purchase-coupon-tag{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:4px 9px;border-radius:99px;background:#dff4ea;color:#075c3e!important;font-size:.74rem!important;font-weight:700}
-@media(max-width:760px){.product-coupon{grid-template-columns:1fr;padding:16px;margin-bottom:20px}.product-coupon-applied{justify-self:start;flex-wrap:wrap}.product-coupon h2{font-size:1.02rem}.product-coupon-icon{width:42px;height:42px}}
+@media(max-width:760px){.product-coupon{grid-template-columns:1fr;padding:16px;margin-bottom:20px}.product-coupon.is-applied{padding:12px 14px}.product-coupon-applied{justify-self:start;flex-wrap:wrap}.product-coupon h2{font-size:1.02rem}.product-coupon-icon{width:42px;height:42px}}
 .product-coupon>div:last-child:empty{display:none}
 
 .purchase-buybox .product-coupon{grid-template-columns:minmax(0,1fr);gap:14px;margin:0;padding:16px 18px}
+.purchase-buybox .product-coupon.is-applied{padding:12px 14px}
 .purchase-buybox .product-coupon-form{width:100%}
 
 /* Faixa do cupom aplicado na vitrine e abertura do link da parceira (/cupom/CODIGO). */

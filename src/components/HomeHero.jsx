@@ -8,6 +8,14 @@ import '../styles/homeHero.css';
 
 const PECAS = '/assets/hero/vitrine/';
 const FOTOS = '/assets/hero/pessoas/';
+const PECA_DIMS = {
+    'capsula-1': [107, 220], 'capsula-2': [219, 220], 'capsula-3': [220, 106], 'capsula-4': [168, 220],
+    'capsula-5': [218, 220], 'capsula-6': [123, 220], 'capsula-7': [220, 203], 'capsula-8': [220, 114],
+    'goma-1': [196, 220], 'goma-2': [220, 204], 'goma-3': [219, 220], 'goma-4': [220, 217],
+    'goma-5': [220, 212], 'goma-6': [185, 220], 'goma-7': [217, 220], 'goma-8': [205, 220],
+    'gota-1': [220, 207], 'gota-2': [156, 220], 'gota-3': [220, 217], 'gota-4': [220, 131],
+    'gota-5': [220, 185], 'gota-7': [144, 220], po: [560, 408],
+};
 const ICONS = { truck: Truck, heart: HeartPulse, camera: Camera, phone: Smartphone };
 // A cena da receita só aparece quando as páginas de receita estão no ar.
 const SCENES = VITRINE_SCENES.filter(scene => !scene.prescription || PRESCRIPTION_PAGES_ENABLED);
@@ -57,7 +65,7 @@ const HomeHero = () => {
 
     // Os outros cards só começam a carregar as imagens depois que o primeiro já apareceu.
     useEffect(() => {
-        const timer = window.setTimeout(() => setReady(true), 1200);
+        const timer = window.setTimeout(() => setReady(true), 2500);
         return () => window.clearTimeout(timer);
     }, []);
     useEffect(() => {
@@ -171,11 +179,14 @@ const HomeHero = () => {
         if (event.key === 'ArrowRight') step(1);
     };
 
-    const particle = (item, order) => <span key={`${item.src}-${order}`} className={`hh-p hh-p-${item.prof}${item.cel ? '' : ' hh-p-extra'}`} aria-hidden="true"
-        style={{ left: `${item.x}%`, top: `${item.y}%`, width: `${item.size}%`, '--depth': DEPTH[item.prof], '--i': order,
-            '--dur': `${5 + ((order * 1.7) % 3.5)}s`, '--spin': `${14 + (order % 3) * 4}s`, '--rot': `${((order * 37) % 50) - 25}deg`, '--dr': `${8 + (order % 3) * 5}deg`, '--dy': `${14 + (order % 4) * 5}px` }}>
-        <img src={`${PECAS}${item.src}.webp`} alt="" draggable="false" decoding="async" />
-    </span>;
+    const particle = (item, order, eager) => {
+        const [width, height] = PECA_DIMS[item.src] || [220, 220];
+        return <span key={`${item.src}-${order}`} className={`hh-p hh-p-${item.prof}${item.cel ? '' : ' hh-p-extra'}`} aria-hidden="true"
+            style={{ left: `${item.x}%`, top: `${item.y}%`, width: `${item.size}%`, '--depth': DEPTH[item.prof], '--i': order,
+                '--dur': `${5 + ((order * 1.7) % 3.5)}s`, '--spin': `${14 + (order % 3) * 4}s`, '--rot': `${((order * 37) % 50) - 25}deg`, '--dr': `${8 + (order % 3) * 5}deg`, '--dy': `${14 + (order % 4) * 5}px` }}>
+            <img src={`${PECAS}${item.src}.webp`} width={width} height={height} alt="" draggable="false" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+        </span>;
+    };
 
     return <section className="home-hero" aria-labelledby="store-hero-title" aria-roledescription="carrossel">
         <h1 id="store-hero-title" className="hh-sr-only">Graphène: farmácia de manipulação com entrega em todo o Brasil</h1>
@@ -210,18 +221,21 @@ const HomeHero = () => {
                                 </path>
                             </svg>
                             {(ready || position === 0) && <div className={`hh-scene${position === index ? ' is-on' : ''}`} data-kind={item.tema}>
-                                {item.burst && <span className="hh-burst" aria-hidden="true"><img src={`${PECAS}${item.burst}.webp`} alt="" draggable="false" decoding="async" /></span>}
+                                {item.burst && (() => {
+                                    const [bw, bh] = PECA_DIMS[item.burst] || [560, 408];
+                                    return <span className="hh-burst" aria-hidden="true"><img src={`${PECAS}${item.burst}.webp`} width={bw} height={bh} alt="" draggable="false" loading={position === 0 ? 'eager' : 'lazy'} decoding="async" /></span>;
+                                })()}
                                 {item.burst && <span className="hh-grains" aria-hidden="true">{Array.from({ length: 12 }, (_, n) => <i key={n} style={{ '--n': n }} />)}</span>}
-                                {item.particles.map((p, order) => (p.prof !== 'perto' ? particle(p, order) : null))}
+                                {item.particles.map((p, order) => (p.prof !== 'perto' ? particle(p, order, position === 0) : null))}
                                 <div className="hh-photo-card" style={{ '--tilt': `${item.tilt}deg` }}>
                                     <figure className="hh-photo-float">
                                         <img src={`${FOTOS}${item.photo}-900.webp`} srcSet={`${FOTOS}${item.photo}-520.webp 520w, ${FOTOS}${item.photo}-900.webp 900w`}
                                             sizes="(max-width: 760px) 80vw, 460px" width="1536" height="1152" alt={item.alt} draggable="false"
-                                            fetchPriority={position === 0 ? 'high' : 'low'} decoding="async" />
+                                            loading={position === 0 ? 'eager' : 'lazy'} fetchPriority={position === 0 ? 'high' : 'low'} decoding="async" />
                                         <figcaption>{(() => { const Icon = ICONS[item.icon]; return <Icon size={16} aria-hidden="true" />; })()}<span>{item.caption}</span></figcaption>
                                     </figure>
                                 </div>
-                                {item.particles.map((p, order) => (p.prof === 'perto' ? particle(p, order) : null))}
+                                {item.particles.map((p, order) => (p.prof === 'perto' ? particle(p, order, position === 0) : null))}
                             </div>}
                         </div>
                     </div>)}

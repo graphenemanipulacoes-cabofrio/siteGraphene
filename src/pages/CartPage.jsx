@@ -57,7 +57,8 @@ export default function CartPage() {
     const invalidPrice = cart.some(item => !(Number(item.price) > 0));
     const shipping = quote?.ok ? Number(quote.amount) || 0 : null;
     const total = subtotal - (coupon?.discountAmount || 0) + (shipping || 0);
-    return <StoreLayout><section className="purchase-page"><div className="purchase-container">
+    const canCheckout = cartReady && cart.length > 0 && !hasUnavailable && !invalidPrice;
+    return <StoreLayout><section className="purchase-page cart-page"><div className="purchase-container">
         <Link to="/produtos" className="purchase-back"><ArrowLeft size={16} /> Continuar comprando</Link>
         <PurchaseSteps current={1} />
         <div className="purchase-heading"><div><h1>Meu carrinho</h1><p>{cart.length ? 'Confira os produtos e calcule o frete. Você revisa tudo antes de pagar.' : ''}</p></div>{cart.length > 0 && <span>{itemCount} {itemCount === 1 ? 'unidade' : 'unidades'}</span>}</div>
@@ -88,5 +89,10 @@ export default function CartPage() {
                 <p className="purchase-hint"><LockKeyhole size={14} /> Pagamento seguro pelo Mercado Pago. Você confirma o valor final na revisão.</p>
                 <Link to="/produtos" className="purchase-continue">Escolher mais produtos</Link>
             </aside></div>}
-    </div></section></StoreLayout>;
+    </div>
+        {canCheckout && <div className="purchase-sticky" aria-hidden={false}>
+            <div><small>{quote?.ok ? 'Total estimado' : 'Total sem frete'}</small><strong>{money(total)}</strong></div>
+            <Link to="/checkout" className="purchase-primary">Continuar <ArrowRight size={18} /></Link>
+        </div>}
+    </section></StoreLayout>;
 }

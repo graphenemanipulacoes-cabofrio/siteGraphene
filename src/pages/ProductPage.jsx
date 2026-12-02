@@ -173,7 +173,7 @@ export default function ProductPage() {
                             <p>Se preferir retirar pessoalmente em Cabo Frio: {STORE_ADDRESS}.</p>
                         </details>
                         <details><summary>Pagamento <ChevronDown size={16} aria-hidden="true" /></summary>
-                            <p>O pagamento é feito no ambiente seguro do Mercado Pago, com Pix ou cartão de crédito. As condições de parcelamento aparecem lá, antes de você confirmar.</p>
+                            <p>Você paga aqui mesmo no site com Pix ou cartão de crédito, com processamento seguro do Mercado Pago. As condições de parcelamento aparecem na revisão, antes de você confirmar.</p>
                             <p>Você confere produtos, entrega e valor total antes de pagar.</p>
                         </details>
                     </div>
@@ -183,7 +183,7 @@ export default function ProductPage() {
     </div>
         {product && purchasable && <div className="purchase-sticky" aria-hidden={false}>
             <div><small>{price ? `${units}× ${sizeLabel || ''}${flavor ? ` · ${flavorName(catalog, flavor)}` : ''}` : 'A partir de'}</small><strong>{price ? money(off(price) * units) : money(off(lowest))}</strong></div>
-            <button className="purchase-primary" onClick={() => buy(true)}>Comprar <ArrowRight size={18} /></button>
+            <button className="purchase-primary" onClick={() => buy(true)}>{missingSize && missingFlavor ? 'Escolher opções' : missingSize ? 'Escolher quantidade' : missingFlavor ? 'Escolher sabor' : <>Comprar <ArrowRight size={18} /></>}</button>
         </div>}
     </section></StoreLayout>;
 }
