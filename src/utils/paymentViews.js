@@ -15,7 +15,7 @@ export const openPixOf = (payment, now = Date.now()) => pendingPix(payment) && p
 
 export const PROGRESS_RESULT = { kind: 'progress', title: 'Pagamento em processamento', text: 'Seu pagamento está sendo processado. Aguarde alguns segundos e toque em Atualizar.' };
 export const RESTART_RESULT = { kind: 'blocked', title: 'Revise o pedido para pagar', text: 'O pagamento por aqui não está disponível agora. Revise o pedido de novo para ver como pagar. Seu carrinho foi mantido.' };
-export const PIX_FAILED_RESULT = { kind: 'error', title: 'Não foi possível gerar o Pix', text: 'Tente de novo em instantes.' };
+export const PIX_FAILED_RESULT = { kind: 'error', title: 'Não foi possível gerar o Pix', text: 'Tente de novo em instantes ou pague com cartão.' };
 export const BRAND_NOT_ACCEPTED_TITLE = 'Este cartão não é aceito';
 const LAST_FAILED_NOTICE = 'O último pagamento deste pedido não foi concluído. Você pode pagar de novo aqui.';
 
@@ -102,6 +102,14 @@ export function retryAction(view, hasLastRequest) {
     const kind = view?.retry;
     if (kind === 'same') return hasLastRequest ? 'resend' : 'choose';
     return ['pix', 'card', 'status', 'restart'].includes(kind) ? kind : 'choose';
+}
+
+// Alternativa direta na tela de erro/recusa: se o Pix falhou, oferece cartão; se o cartão falhou, oferece Pix.
+export function fallbackMethod(view, lastMethod = null) {
+    if (view?.name !== 'result' || view.auth) return null;
+    if (view.retry === 'pix' || (view.retry === 'same' && lastMethod === 'pix')) return 'card';
+    if (view.result?.kind === 'rejected' || view.retry === 'card' || (view.retry === 'same' && lastMethod === 'card')) return 'pix';
+    return null;
 }
 
 // Página de retorno: dá para pagar aqui ou há um pagamento a retomar (Pix aberto, cartão em análise ou em processamento).

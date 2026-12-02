@@ -6,7 +6,7 @@ const CALM = new Set(['approved', 'review', 'confirming', 'progress']);
 
 // Resultado do pagamento (cartão em análise, recusa, falha de conexão, pedido que não pode ser pago).
 // O foco vai para o título, como nos avisos do checkout.
-export default function PaymentResult({ result, requestId = null, busy = false, retryLabel = 'Tentar de novo', onRetry, onPix, children }) {
+export default function PaymentResult({ result, requestId = null, busy = false, retryLabel = 'Tentar de novo', onRetry, onPix, onCard, children }) {
     const titleRef = useRef(null);
     useEffect(() => { titleRef.current?.focus(); }, [result?.title]);
     if (!result) return null;
@@ -17,9 +17,10 @@ export default function PaymentResult({ result, requestId = null, busy = false, 
         <h3 ref={titleRef} tabIndex={-1}>{result.title}</h3>
         <p>{result.text}</p>
         {requestId && <small>Referência para o suporte: {requestId}</small>}
-        {(onRetry || onPix || children) && <div className="pay-result-actions">
+        {(onRetry || onPix || onCard || children) && <div className="pay-result-actions">
             {onRetry && <button type="button" className="purchase-primary" onClick={onRetry} disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : <RotateCcw size={17} aria-hidden="true" />} {retryLabel}</button>}
             {onPix && <button type="button" className="purchase-secondary" onClick={onPix} disabled={busy}>Pagar com Pix</button>}
+            {onCard && <button type="button" className="purchase-secondary" onClick={onCard} disabled={busy}>Pagar com cartão</button>}
             {children}
         </div>}
     </section>;

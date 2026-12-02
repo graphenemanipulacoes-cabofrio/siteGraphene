@@ -292,6 +292,13 @@ try {
     assert.equal(brand.result.title, 'Este cartão não é aceito'); assert.equal(brand.result.kind, 'rejected'); assert.equal(brand.retry, 'card');
     const pixFailure = views.errorToView(new CheckoutError('payment_provider_request_rejected', 400), { method: 'pix' });
     assert.equal(pixFailure.retry, 'pix'); assert.equal(pixFailure.result.title, 'Não foi possível gerar o Pix');
+    assert.equal(views.fallbackMethod(pixFailure, 'pix'), 'card', 'falha no Pix oferece trocar para cartão');
+    assert.equal(views.fallbackMethod(views.errorToView(new CheckoutError('payment_provider_unavailable', 502, orderId, true), { method: 'pix' }), 'pix'), 'card', 'erro temporário no Pix oferece cartão');
+    assert.equal(views.fallbackMethod(views.errorToView(new CheckoutError('payment_provider_unavailable', 502, orderId, true), { method: 'card' }), 'card'), 'pix', 'erro temporário no cartão oferece Pix');
+    assert.equal(views.fallbackMethod(refused, 'card'), 'pix', 'cartão recusado oferece Pix');
+    assert.equal(views.fallbackMethod(views.errorToView(new CheckoutError('authentication_required', 401), { method: 'pix' }), 'pix'), null, 'sessão expirada não oferece outro meio');
+    const pixFailMarkup = html(PaymentResult, { result: pixFailure.result, onRetry() {}, onCard() {} });
+    assert.ok(pixFailMarkup.includes('Tentar de novo') && pixFailMarkup.includes('Pagar com cartão'), 'erro de Pix desenha botão de cartão');
     assert.equal(views.errorToView(new CheckoutError('authentication_required', 401), { method: 'card' }).auth, true);
     const brandInput = views.cardInputErrorToView(new PaymentInputError('card_brand_not_accepted'));
     assert.equal(brandInput.result.title, 'Este cartão não é aceito'); assert.match(brandInput.result.text, /Visa, Mastercard, Elo, American Express ou Hipercard/);

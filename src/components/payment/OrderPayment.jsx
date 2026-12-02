@@ -6,7 +6,7 @@ import { ACCEPTED_CARDS_HINT, brickToPayBody } from '../../lib/brickPayment';
 import { useOrderPaymentStatus } from '../../hooks/useOrderPaymentStatus';
 import { isEmbeddedBrowser } from '../../utils/embeddedBrowser';
 import { CONFIRMING_RESULT } from '../../utils/paymentMessages';
-import { RESTART_RESULT, RETRY_LABELS, cardInputErrorToView, errorToView, pixStillValid, resultToView, retryAction, statusErrorToView, statusToView } from '../../utils/paymentViews';
+import { RESTART_RESULT, RETRY_LABELS, cardInputErrorToView, errorToView, fallbackMethod, pixStillValid, resultToView, retryAction, statusErrorToView, statusToView } from '../../utils/paymentViews';
 import CardPayment from './CardPayment';
 import PixPanel from './PixPanel';
 import PaymentResult from './PaymentResult';
@@ -25,6 +25,7 @@ export default function OrderPayment({ orderId, amount, checkout = null, initial
     const [config, setConfig] = useState(checkout || initialStatus?.checkout || null);
     const [openPix, setOpenPix] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [lastMethod, setLastMethod] = useState(null);
     const [embedded] = useState(() => isEmbeddedBrowser());
     const lastRequest = useRef(null);
     const sending = useRef(false);
@@ -99,6 +100,7 @@ export default function OrderPayment({ orderId, amount, checkout = null, initial
     const send = useCallback(async request => {
         if (sending.current) return;
         sending.current = true;
+        setLastMethod(request?.method || null);
         setBusy(true);
         try {
             const result = await payOrder({ orderId, ...request }, { expectedUserId: customerId });
@@ -207,11 +209,16 @@ export default function OrderPayment({ orderId, amount, checkout = null, initial
         {poll.warning && <p className="pay-warning">{poll.warning}</p>}
         {poll.stopped && <p className="pay-notice">Ainda não recebemos a confirmação. Acompanhe em <Link to="/minha-conta">Minha conta</Link>. Não é preciso pagar de novo.</p>}
     </PaymentResult>;
-    else if (view.name === 'result') content = <PaymentResult result={view.result} requestId={view.requestId} busy={busy}
-        retryLabel={RETRY_LABELS[view.retry] || 'Tentar de novo'} onRetry={view.retry ? retry : undefined} onPix={view.result.kind === 'rejected' ? createPix : undefined}>
-        {view.auth && signIn}
-        {(view.result.kind === 'review' || view.account) && <Link className="purchase-secondary" to="/minha-conta">{view.account ? 'Ir para Minha conta' : 'Acompanhar em Minha conta'}</Link>}
-    </PaymentResult>;
+    else if (view.name === 'result') {
+        const fallback = fallbackMethod(view, lastMethod);
+        content = <PaymentResult result={view.result} requestId={view.requestId} busy={busy}
+            retryLabel={RETRY_LABELS[view.retry] || 'Tentar de novo'} onRetry={view.retry ? retry : undefined}
+            onPix={fallback === 'pix' ? createPix : undefined}
+            onCard={fallback === 'card' && config ? openCard : undefined}>
+            {view.auth && signIn}
+            {(view.result.kind === 'review' || view.account) && <Link className="purchase-secondary" to="/minha-conta">{view.account ? 'Ir para Minha conta' : 'Acompanhar em Minha conta'}</Link>}
+        </PaymentResult>;
+    }
     else if (view.name === 'blocked') content = <PaymentResult result={{ kind: 'blocked', title: view.code === 'order_expired' ? 'Este pedido expirou' : 'Este pedido não pode ser pago aqui', text: new CheckoutError(view.code).message }}>
         <Link className="purchase-secondary" to={view.code === 'order_expired' ? '/carrinho' : '/minha-conta'}>{view.code === 'order_expired' ? 'Voltar ao carrinho' : 'Ir para Minha conta'}</Link>
     </PaymentResult>;
