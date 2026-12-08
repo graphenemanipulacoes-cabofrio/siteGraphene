@@ -19,6 +19,7 @@ import { attachAdminApp, hideInstallCard, installCardHidden, useAdminInstall } f
 import PasswordField from '../components/PasswordField';
 import PrescriptionFiles from '../components/PrescriptionFiles';
 import { hasAttachments } from '../utils/prescriptionFiles';
+import { whatsappLink } from '../utils/counter';
 import { getSession, destroySession } from '../utils/security';
 import { ensureAdminSession } from '../lib/accountAuth';
 import { browserNotificationState, diffNewPaidOrders, paidOrderAlertText, playOrderAlertChime } from '../utils/orderAlerts';
@@ -675,7 +676,7 @@ const Admin = () => {
                                                     {view === 'active' ? (
                                                         // Active View Actions
                                                         <>
-                                                            <a href={`https://wa.me/${req.whatsapp}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
+                                                            <a href={whatsappLink(req.whatsapp) || undefined} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }} title={whatsappLink(req.whatsapp) ? `WhatsApp ${req.whatsapp}` : `Número inválido: ${req.whatsapp || 'não informado'}`} onClick={e => { if (!whatsappLink(req.whatsapp)) { e.preventDefault(); toast.error(`Número de WhatsApp inválido: ${req.whatsapp || 'não informado'}`); } }}>
                                                                 <Button variant="outline" style={{ borderColor: '#25D366', color: '#25D366', width: '100%', justifyContent: 'center', padding: '8px 12px' }}>
                                                                     <MessageCircle size={18} /> <span className="lg-visible">WhatsApp</span>
                                                                 </Button>
