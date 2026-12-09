@@ -28,9 +28,14 @@ export function deliveryText(quote) {
         price: 'A combinar',
     };
     const days = quote.days_min && quote.days_max ? `${quote.days_min} a ${quote.days_max} dias úteis` : null;
+    const discount = Number(quote.discount || 0);
+    const amount = Number(quote.amount || 0);
+    const subsidyNote = !quote.free && !quote.regional && discount > 0 && amount > 0
+        ? `Desconto de R$ ${discount.toFixed(2).replace('.', ',')} no frete aplicado`
+        : null;
     return {
         title: quote.label,
-        detail: [days, quote.free ? 'Frete grátis neste pedido' : null].filter(Boolean).join(' · '),
+        detail: [days, quote.free ? 'Frete grátis neste pedido' : subsidyNote].filter(Boolean).join(' · '),
         price: quote.free ? 'Grátis' : null,
     };
 }

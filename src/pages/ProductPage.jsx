@@ -152,8 +152,8 @@ export default function ProductPage() {
                         {product.composition && <details><summary>Composição <ChevronDown size={16} aria-hidden="true" /></summary><p style={{ whiteSpace: 'pre-line' }}>{product.composition}</p></details>}
                         {product.warnings && <details><summary>Advertências <ChevronDown size={16} aria-hidden="true" /></summary><p style={{ whiteSpace: 'pre-line' }}>{product.warnings}</p></details>}
                         <details><summary>Entrega e prazos <ChevronDown size={16} aria-hidden="true" /></summary>
-                            <p>Enviamos para todo o Brasil. Informe seu CEP acima para ver o valor e o prazo de entrega antes de comprar.</p>
-                            <p>Na Região dos Lagos, a entrega é feita por motoboy ou você pode retirar na loja: {STORE_ADDRESS}. Depois da compra, a equipe combina o melhor jeito com você pelo WhatsApp.</p>
+                            <p>Enviamos para todo o Brasil e fazemos entrega regional em Cabo Frio, Região dos Lagos, Macaé e Campos. Informe seu CEP acima para ver o valor e o prazo antes de comprar.</p>
+                            <p>Se preferir retirar pessoalmente em Cabo Frio: {STORE_ADDRESS}.</p>
                         </details>
                         <details><summary>Pagamento <ChevronDown size={16} aria-hidden="true" /></summary>
                             <p>O pagamento é feito no ambiente seguro do Mercado Pago, com Pix ou cartão de crédito. As condições de parcelamento aparecem lá, antes de você confirmar.</p>

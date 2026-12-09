@@ -14,6 +14,7 @@
 .ship-admin-note{margin:12px 0 0;font-size:.8rem;color:#8fa2b7;line-height:1.55}
 .ship-admin-table{display:grid;gap:8px}
 .ship-admin-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 110px 110px;gap:10px;align-items:center}
+.ship-admin-row.is-city{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) 88px 88px}
 .ship-admin-row.is-head span{font-size:.72rem;font-weight:700;color:#8fa2b7}
 .ship-admin-zone strong{display:block;font-size:.88rem;color:#fff}
 .ship-admin-zone small{display:block;font-size:.72rem;color:#7f91a7;line-height:1.4}
@@ -21,7 +22,7 @@
 .ship-admin-save{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:10px;border:1px solid var(--brand-green,#10b981);background:var(--brand-green,#10b981);color:var(--action-ink,#04121a);font:inherit;font-weight:800;cursor:pointer}
 .ship-admin-save:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:700px){
-  .ship-admin-row{grid-template-columns:1fr 1fr;padding:12px 0;border-bottom:1px solid rgba(203,213,225,.08)}
+  .ship-admin-row,.ship-admin-row.is-city{grid-template-columns:1fr 1fr;padding:12px 0;border-bottom:1px solid rgba(203,213,225,.08)}
   .ship-admin-row.is-head{display:none}
   .ship-admin-zone{grid-column:1 / -1}
   .ship-admin-actions{justify-content:stretch}.ship-admin-save{width:100%;justify-content:center}

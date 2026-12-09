@@ -189,7 +189,7 @@ function CustomerPaymentReturn() {
                             <div>
                                 <strong>{address.delivery.title}</strong>
                                 <span>{address.delivery.detail}</span>
-                                {address.local && <span>Retirada na loja: {address.storeAddress}.</span>}
+                                {address.pickupAddress && <span>Retirada na loja: {address.pickupAddress}.</span>}
                             </div>
                         </div>}
                         {order.tracking_code && <p className="return-tracking"><strong>Rastreio{order.carrier ? ` (${order.carrier})` : ''}:</strong> {order.tracking_code}</p>}

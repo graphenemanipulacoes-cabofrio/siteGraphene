@@ -70,9 +70,9 @@ export default function CartPage() {
                 <p className="purchase-help"><MessageCircle size={16} aria-hidden="true" /> Ficou com dúvida sobre algum produto? <a href={WHATSAPP_URL} target="_blank" rel="noreferrer">Fale com um farmacêutico</a>.</p>
             </div>
             <aside className="purchase-card purchase-summary"><h2>Resumo</h2>
-                {!quote?.local && <FreeShippingProgress subtotal={subtotal} freeMin={config?.free_min} />}
+                {!quote?.local && !quote?.regional && <FreeShippingProgress subtotal={subtotal} freeMin={config?.free_min} />}
                 <div className="purchase-amount"><span>Produtos ({itemCount})</span><strong>{money(subtotal)}</strong></div>
-                <div className="purchase-amount"><span>Frete{delivery && !quote.local ? ` · ${quote.uf}` : ''}</span><strong>{!quote?.ok ? 'Informe o CEP' : quote.local ? 'A combinar' : shipping === 0 ? 'Grátis' : money(shipping)}</strong></div>
+                <div className="purchase-amount"><span>Frete{delivery && !quote.local ? ` · ${quote.city_label || quote.uf}` : ''}</span><strong>{!quote?.ok ? 'Informe o CEP' : quote.local ? 'A combinar' : shipping === 0 ? 'Grátis' : money(shipping)}</strong></div>
                 <ShippingEstimator subtotal={subtotal} compact />
                 {coupon && <div className="purchase-amount purchase-discount"><span>Cupom {coupon.code}</span><strong>− {money(coupon.discountAmount)}</strong></div>}
                 <div className="purchase-amount purchase-total"><span>{quote?.ok ? 'Total estimado' : 'Total sem frete'}</span><strong>{money(total)}</strong></div>

@@ -68,6 +68,7 @@ export function formatOrderAddress(shipping) {
         contact,
         delivery: deliveryText(shipping.delivery),
         local: Boolean(shipping.delivery?.local),
+        pickupAddress: shipping.delivery?.pickup_address || (shipping.delivery?.local ? STORE_ADDRESS : null),
         storeAddress: STORE_ADDRESS,
     };
 }

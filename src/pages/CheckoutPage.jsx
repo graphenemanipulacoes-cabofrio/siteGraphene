@@ -243,7 +243,7 @@ function CustomerCheckout() {
                 {review ? <div className="purchase-card purchase-form">
                     <div className="purchase-section-title"><MapPin size={20}/><h2>Entregar para</h2><button className="purchase-text-link" onClick={() => leaveReview(() => setReview(null))}>Alterar</button></div>
                     <address className="purchase-address"><strong>{form.name}</strong><span>{form.address}, {form.number}{form.complement ? ` · ${form.complement}` : ''}</span><span>{form.neighborhood} · {form.city}/{form.state}</span><span>CEP {formatZip(form.zip)} · {form.phone}</span></address>
-                    {delivery && <div className="purchase-delivery"><Truck size={18} aria-hidden="true"/><div><strong>{delivery.title}</strong><span>{delivery.detail}</span>{review.shipping_address?.delivery?.local && <span>Se preferir retirar: {STORE_ADDRESS}.</span>}</div><b>{deliveryPrice(review.shipping_address?.delivery)}</b></div>}
+                    {delivery && <div className="purchase-delivery"><Truck size={18} aria-hidden="true"/><div><strong>{delivery.title}</strong><span>{delivery.detail}</span>{(review.shipping_address?.delivery?.local || review.shipping_address?.delivery?.pickup_address) && <span>Se preferir retirar: {review.shipping_address?.delivery?.pickup_address || STORE_ADDRESS}.</span>}</div><b>{deliveryPrice(review.shipping_address?.delivery)}</b></div>}
                     <div className="purchase-section-title purchase-divider"><CreditCard size={20}/><h2>Pagamento</h2></div>
                     {brick ? <>
                         <Suspense fallback={<div className="pay-loading" role="status"><LoaderCircle className="spin" size={18}/> Carregando o pagamento…</div>}>
@@ -288,7 +288,7 @@ function CustomerCheckout() {
             </div>
             <aside className="purchase-card purchase-summary"><div className="purchase-section-title"><h2>Resumo do pedido</h2>{!review && <Link to="/carrinho" className="purchase-text-link">Editar</Link>}</div>
                 <div className="purchase-mini-items">{summaryItems.map((item, index) => <div className="purchase-mini-item" key={item.key || `${item.id}-${index}`}><span><strong>{item.name}</strong>{item.key && variantText(item) && <small>{variantText(item)}</small>}<small>{item.quantity} × {money(item.price)}</small></span><b>{money(item.quantity * item.price)}</b></div>)}</div>
-                {!review && !quote?.local && <FreeShippingProgress subtotal={subtotal} freeMin={config?.free_min} />}
+                {!review && !quote?.local && !quote?.regional && <FreeShippingProgress subtotal={subtotal} freeMin={config?.free_min} />}
                 <div className="purchase-amount"><span>Produtos</span><strong>{money(review?.subtotal ?? subtotal)}</strong></div>
                 <div className="purchase-amount"><span>Entrega</span><strong>{deliveryPrice(review ? review.shipping_address?.delivery : quote)}</strong></div>
                 {(review ? Number(review.discount_amount) > 0 : coupon) && <div className="purchase-amount purchase-discount"><span>Cupom {review ? review.discount_code : coupon.code}</span><strong>− {money(review ? review.discount_amount : coupon.discountAmount)}</strong></div>}

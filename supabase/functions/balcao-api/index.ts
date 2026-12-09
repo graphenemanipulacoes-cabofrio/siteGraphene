@@ -20,6 +20,12 @@ function cleanShipping(raw: unknown, current: Record<string, unknown>) {
   const input = raw as Record<string, unknown>;
   const freeMin = moneyValue(input.free_min);
   if (Number.isNaN(freeMin) || (freeMin !== null && freeMin > 100_000)) return null;
+  let subsidyPct = typeof current.national_subsidy_pct === 'number' && Number.isFinite(current.national_subsidy_pct) ? current.national_subsidy_pct : 0;
+  if (input.national_subsidy_pct !== undefined) {
+    const parsed = moneyValue(input.national_subsidy_pct);
+    if (Number.isNaN(parsed) || (parsed !== null && parsed > 100)) return null;
+    subsidyPct = parsed ?? 0;
+  }
   const zonesIn = Array.isArray(input.zones) ? input.zones as Record<string, unknown>[] : [];
   const zonesNow = Array.isArray(current.zones) ? current.zones as Record<string, unknown>[] : [];
   const zones = [];
@@ -32,7 +38,24 @@ function cleanShipping(raw: unknown, current: Record<string, unknown>) {
     if (price === null || Number.isNaN(price) || price > 1_000 || !Number.isInteger(daysMin) || !Number.isInteger(daysMax) || daysMin < 0 || daysMax < daysMin || daysMax > 90) return null;
     zones.push({ ...zone, price, days_min: daysMin, days_max: daysMax });
   }
-  return { ...current, free_min: freeMin && freeMin > 0 ? freeMin : null, zones };
+  const citiesIn = Array.isArray(input.cities) ? input.cities as Record<string, unknown>[] : [];
+  const citiesNow = Array.isArray(current.cities) ? current.cities as Record<string, unknown>[] : [];
+  const cities = [];
+  for (const city of citiesNow) {
+    const cityId = text(city.id, 60);
+    if (!cityId) continue;
+    const update = citiesIn.find(item => item && item.id === cityId) || city;
+    const price = moneyValue(update.price);
+    const cityFreeMin = moneyValue(update.free_min);
+    const daysMin = Number(update.days_min);
+    const daysMax = Number(update.days_max);
+    if (price === null || Number.isNaN(price) || price > 1_000 || Number.isNaN(cityFreeMin) || (cityFreeMin !== null && cityFreeMin > 100_000) || !Number.isInteger(daysMin) || !Number.isInteger(daysMax) || daysMin < 0 || daysMax < daysMin || daysMax > 90) return null;
+    cities.push({ ...city, price, free_min: cityFreeMin && cityFreeMin > 0 ? cityFreeMin : null, days_min: daysMin, days_max: daysMax });
+  }
+  const result: Record<string, unknown> = { ...current, free_min: freeMin && freeMin > 0 ? freeMin : null, zones };
+  if (citiesNow.length > 0) result.cities = cities;
+  if (input.national_subsidy_pct !== undefined || current.national_subsidy_pct !== undefined) result.national_subsidy_pct = subsidyPct;
+  return result;
 }
 const productImageTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const productImagePattern = /^(?:https:\/\/\S+|\/assets\/products\/[a-z0-9_-]+\.(?:png|jpe?g|webp))$/;

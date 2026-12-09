@@ -44,6 +44,6 @@ export function FreeShippingProgress({ subtotal, freeMin }) {
     return <div className={`free-ship${reached ? ' is-reached' : ''}`}>
         <p><Gift size={16} aria-hidden="true" /> {reached ? <>Seu pedido tem <strong>frete grátis</strong>.</> : <>Faltam <strong>{money(minimum - subtotal)}</strong> para ganhar frete grátis.</>}</p>
         <div className="free-ship-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Progresso até o frete grátis"><span style={{ width: `${percent}%` }} /></div>
-        <small>Frete grátis em compras a partir de {money(minimum)}, exceto na entrega local da Região dos Lagos, que é combinada com a equipe.</small>
+        <small>Frete grátis em compras a partir de {money(minimum)}.</small>
     </div>;
 }
