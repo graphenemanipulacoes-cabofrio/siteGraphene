@@ -5,10 +5,11 @@ import { getWhatsAppUrl } from '../config';
 import { useStore } from '../context/StoreContext';
 import { PRESCRIPTION_PAGES_ENABLED } from '../data/publicChannels';
 import '../styles/header.css';
+import { business } from '../data/business';
 
 const LOGO = '/assets/brand/graphene-logo';
 const PHONE = '(22) 99936-1256';
-const HOURS = 'Seg a sex 8h–18h30 · Sáb 8h–13h';
+const HOURS = `Seg a sex ${business.hours.weekdays.replace(/0(\d)h/g, '$1h').replace(/ – /g, '–')} · Sáb ${business.hours.saturday.replace(/0(\d)h/g, '$1h').replace(/ – /g, '–')}`;
 
 const NAV = [
     { label: 'Produtos', to: '/produtos' },

@@ -4,6 +4,7 @@ import Footer from '../components/Footer';
 import FloatingWhatsApp from '../components/FloatingWhatsApp';
 import { Scale, ShieldCheck, HeartPulse, Check, MapPin, Clock, Phone } from 'lucide-react';
 
+import { business } from '../data/business';
 const GOOGLE_MAPS_EMBED = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3675.93!2d-42.0180!3d-22.8790!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sGraph%C3%A8ne+Farm%C3%A1cia+de+Manipula%C3%A7%C3%A3o!5e0!3m2!1spt-BR!2sbr!4v1692000000000!5m2!1spt-BR!2sbr';
 
 const LaboratorioPage = () => {
@@ -115,7 +116,7 @@ const LaboratorioPage = () => {
                                     <Clock size={18} color="var(--brand-blue)" />
                                     <div>
                                         <strong>Horário de Funcionamento</strong>
-                                        <span>Segunda a Sexta: 08h00 às 18h30<br/>Sábados: 08h00 às 13h00</span>
+                                        <span>Segunda a Sexta: {business.hours.weekdays}<br/>Sábados: {business.hours.saturday}</span>
                                     </div>
                                 </div>
 
