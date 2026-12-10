@@ -1,5 +1,5 @@
-// Mercado Pago: funções usadas pela create-checkout, process-payment, payment-webhook e admin-orders.
-// Sem acesso ao banco e sem segredos no código. Nunca registrar em log o corpo enviado ou recebido
+// Mercado Pago: funções usadas pela create-checkout, process-payment, payment-webhook, admin-orders e order-cancel.
+// Sem segredos no código; só o estorno (mpRefunder) recebe o banco de quem chama. Nunca registrar em log o corpo enviado ou recebido
 // do Mercado Pago (token do cartão, CPF, e-mail, nome, telefone, endereço, QR do Pix).
 
 export const mpApiBase = 'https://api.mercadopago.com';
@@ -181,3 +181,84 @@ export const brickSettings = () => {
   const publicKey = (Deno.env.get('MERCADO_PAGO_PUBLIC_KEY') || '').trim();
   return mpPublicKeyPattern.test(publicKey) ? { publicKey, maxInstallments: maxInstallmentsSetting() } : null;
 };
+
+// Estorno total de um pagamento (Admin › Estornar pagamento e cancelamento pelo cliente).
+// Chave de repetição: graphene-refund-{pagamento}, a mesma em cliques repetidos, timeout e 5xx, também entre o
+// painel e o cancelamento pelo cliente (o Mercado Pago nunca devolve duas vezes). Depois de uma recusa definitiva
+// (4xx, sem nada devolvido e sem estorno em andamento no pagamento), registrada como refund_failed no registro de
+// ações, a próxima tentativa usa outra chave, para não repetir a recusa guardada (por exemplo, depois de pôr saldo).
+const mpDefinitiveRefundFailure = (status: number) => status >= 400 && status < 500 && ![401, 403, 408, 409, 423, 429].includes(status);
+// deno-lint-ignore no-explicit-any
+export function mpRefunder({ db, token, actor, logAction }: { db: any; token: string; actor: string; logAction: (db: any, actor: string, action: string, target: unknown, details?: Record<string, unknown>) => Promise<void> }) {
+  const getPayment = (paymentId: string) => mpFetch(`/v1/payments/${paymentId}`, { token, timeoutMs: 15000 });
+  const refundKey = async (paymentId: string) => {
+    const { count, error } = await db.from('admin_audit_log').select('id', { count: 'exact', head: true }).eq('action', 'refund_failed').eq('target', paymentId);
+    if (error) return null;
+    const generation = Number(count || 0);
+    return generation > 0 ? `graphene-refund-${paymentId}-${generation}` : `graphene-refund-${paymentId}`;
+  };
+  // Estornos já registrados no pagamento. Com o cabeçalho, o estorno de Pix em contingência aparece como
+  // in_process. 'in_process' = algum em andamento; 'some' = já houve devolução (ou situação desconhecida);
+  // 'none' = nenhum, ou só recusados/cancelados; null = sem resposta do Mercado Pago.
+  const refundsOnPayment = async (paymentId: string) => {
+    const list = await mpFetch(`/v1/payments/${paymentId}/refunds`, { token, extraHeaders: mpInProcessRefundsHeader, timeoutMs: 15000 });
+    if (!list.ok || !Array.isArray(list.data)) return null;
+    const statuses = list.data.slice(0, 50).map((item: Record<string, unknown>) => String(item?.status || ''));
+    if (statuses.some((status: string) => ['in_process', 'pending', 'authorized'].includes(status))) return 'in_process';
+    if (statuses.some((status: string) => !['rejected', 'cancelled'].includes(status))) return 'some';
+    return 'none';
+  };
+  // deno-lint-ignore no-explicit-any
+  const refundPayment = async (paymentId: string, orderId: string): Promise<{ ok?: boolean; pending?: boolean; refund?: any; error?: string; status?: number }> => {
+    const key = await refundKey(paymentId);
+    if (!key) return { error: 'internal_error', status: 500 };
+    // X-Render-In-Process-Refunds: o estorno de Pix em contingência volta 201 in_process (caminho do 202), não 400.
+    const response = await mpFetch(`/v1/payments/${paymentId}/refunds`, {
+      token, method: 'POST', body: '{}', idempotencyKey: key, extraHeaders: mpInProcessRefundsHeader, timeoutMs: 20000,
+    });
+    if (response.ok) {
+      // Estorno aceito, mas ainda em processamento: o aviso do Mercado Pago atualiza o pedido quando terminar.
+      if (response.data.status && response.data.status !== 'approved') return { pending: true, refund: response.data };
+      return { ok: true, refund: response.data };
+    }
+    if (response.network) {
+      console.error('refund_failed', 0, 'payment_provider_unavailable');
+      return { error: 'payment_provider_unavailable', status: 502 };
+    }
+    // Já estornado em outro lugar (por exemplo, no site do Mercado Pago): confere o pagamento antes de gravar.
+    const check = await getPayment(paymentId);
+    if (check.ok && check.data.status === 'refunded') return { ok: true, refund: {} };
+    const refund = response.data || {};
+    const detail = `${refund.message || ''} ${JSON.stringify(refund.cause || '')}`.toLowerCase();
+    const error = response.status === 404 ? 'payment_not_found'
+      : /too.old|old_to_be_refunded/.test(detail) ? 'refund_too_old'
+        : /insufficient|balance|saldo/.test(detail) ? 'refund_insufficient_balance'
+          : 'refund_failed';
+    if (!mpDefinitiveRefundFailure(response.status)) {
+      console.error('refund_failed', response.status, error);
+      return { error, status: 502 };
+    }
+    // Recusa (4xx). Antes de trocar a chave, confere se não há estorno em andamento ou já feito: um estorno
+    // de Pix em contingência pode voltar 400 com o pagamento ainda 'approved', e uma chave nova mandaria
+    // outro estorno. A chave só muda com o pagamento sem nada devolvido e sem estorno registrado.
+    const existing = check.ok ? await refundsOnPayment(paymentId) : null;
+    if (existing === 'in_process') {
+      console.error('refund_in_process', response.status);
+      return { pending: true, refund: { status: 'in_process' } };
+    }
+    console.error('refund_failed', response.status, error);
+    const refundedSoFar = Number(check.data?.transaction_amount_refunded ?? 0);
+    if (existing === 'none' && refundedSoFar === 0) {
+      await logAction(db, actor, 'refund_failed', paymentId, { orderId, status: response.status, error });
+    }
+    return { error, status: 502 };
+  };
+  // Depois do estorno: lê o pagamento de novo e grava pela RPC apply_mp_payment (origem 'refund').
+  const recordRefund = async (paymentId: string) => {
+    const after = await getPayment(paymentId);
+    if (!after.ok) return null;
+    const { data, error } = await db.rpc('apply_mp_payment', { p_payment: normalizePayment(after.data, paymentId), p_source: 'refund' });
+    return error || !data ? null : data;
+  };
+  return { getPayment, refundPayment, recordRefund };
+}

@@ -22,7 +22,7 @@ import { hasAttachments } from '../utils/prescriptionFiles';
 import { whatsappLink } from '../utils/counter';
 import { getSession, destroySession } from '../utils/security';
 import { ensureAdminSession } from '../lib/accountAuth';
-import { browserNotificationState, diffNewPaidOrders, paidOrderAlertText, playOrderAlertChime } from '../utils/orderAlerts';
+import { browserNotificationState, cancellationAlertItems, cancellationAlertText, diffNewPaidOrders, paidOrderAlertText, playOrderAlertChime } from '../utils/orderAlerts';
 
 const auditLabels = {
     add_admin: 'Adicionou administrador', delete_admin: 'Removeu administrador',
@@ -55,6 +55,7 @@ const Admin = () => {
     const [focusOrderId, setFocusOrderId] = useState('');
     const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
     const knownPaidIds = useRef(null);
+    const knownCancelIds = useRef(null);
     useEffect(() => attachAdminApp(), []);
 
     const invokeAdmin = useCallback(async (body) => {
@@ -139,6 +140,27 @@ const Admin = () => {
                 latest,
                 emailConfigured: typeof data.emailConfigured === 'boolean' ? data.emailConfigured : null,
             });
+            const cancelItems = cancellationAlertItems(data.cancellations);
+            const cancelDiff = diffNewPaidOrders(knownCancelIds.current, cancelItems);
+            knownCancelIds.current = cancelDiff.nextIds;
+            if (cancelDiff.added.length) {
+                if (!added.length) playOrderAlertChime();
+                if (!added.length) setOrdersRefreshKey(current => current + 1);
+                cancelDiff.added.slice(0, 3).forEach(item => {
+                    const alert = cancellationAlertText(item);
+                    toast.warning(alert.title, {
+                        description: alert.description,
+                        duration: 20000,
+                        action: { label: 'Ver pedido', onClick: () => openPaidOrder(item.orderId) },
+                    });
+                    if (browserNotificationState() === 'granted') {
+                        try {
+                            const nativeAlert = new window.Notification(alert.title, { body: alert.description, tag: `graphene-cancel-${item.id}` });
+                            nativeAlert.onclick = () => { window.focus(); openPaidOrder(item.orderId); };
+                        } catch { /* Notificação do aparelho é opcional. */ }
+                    }
+                });
+            }
             if (added.length) {
                 playOrderAlertChime();
                 setOrdersRefreshKey(current => current + 1);

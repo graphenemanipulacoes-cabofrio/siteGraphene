@@ -9,7 +9,7 @@ const shared = name => readFileSync(base + `_shared/${name}.ts`, 'utf8');
 const http = shared('http');
 const security = shared('counter-security');
 const optional = { 'partner-results': shared('partner-results'), 'customer-insights': shared('customer-insights'), 'mercado-pago': shared('mercado-pago'), 'order-notifications': shared('order-notifications') };
-const names = ['balcao-api', 'admin-login', 'admin-orders', 'partner-portal', 'partner-register', 'receita-intake', 'customer-signup', 'create-checkout', 'payment-webhook', 'process-payment'];
+const names = ['balcao-api', 'admin-login', 'admin-orders', 'partner-portal', 'partner-register', 'receita-intake', 'customer-signup', 'create-checkout', 'payment-webhook', 'process-payment', 'order-cancel'];
 // Shared modules must stay self-contained: the bundle only concatenates them.
 for (const [name, source] of Object.entries({ http, 'counter-security': security, ...optional })) {
   if (/^import\s/m.test(source)) throw new Error(`_shared/${name}.ts must not import other modules (the bundle only concatenates files).`);
@@ -44,4 +44,4 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`Prepared self-contained ${names.join(', ')} deployment files (${esbuild ? 'parsed with esbuild' : 'duplicate-name scan only; esbuild not found'}).`);
-console.log('process-payment, create-checkout and payment-webhook need "Verify JWT" turned off when published from the dashboard (config.toml only applies to the CLI).');
+console.log('process-payment, create-checkout, payment-webhook and order-cancel need "Verify JWT" turned off when published from the dashboard (config.toml only applies to the CLI).');

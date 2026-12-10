@@ -3,7 +3,7 @@ import { allowedOrigin, json } from '../_shared/http.ts';
 import { ensureAuthAccount, hashToken, logAdminAction, normalizeEmail, requestIdPattern, uuidPattern, validAccountPassword, validEmail } from '../_shared/counter-security.ts';
 import { buildPartnerReport, monthKey, todayInBrazil } from '../_shared/partner-results.ts';
 import { buildCustomerReport, customerKeyPattern } from '../_shared/customer-insights.ts';
-import { mpFetch, mpInProcessRefundsHeader, mpPaymentIdPattern, normalizePayment } from '../_shared/mercado-pago.ts';
+import { mpFetch, mpPaymentIdPattern, mpRefunder, normalizePayment } from '../_shared/mercado-pago.ts';
 import { notifyOrderPaid, orderEmailConfigured } from '../_shared/order-notifications.ts';
 
 const sha256 = hashToken;
@@ -20,15 +20,13 @@ const recipientRoles = new Set(['influencer', 'marketing', 'development', 'other
 const commissionTypes = new Set(['percentage', 'fixed']);
 const attributionScopes = new Set(['coupon', 'all_paid_orders']);
 // Ações que entram no registro da administração quando dão certo.
-const auditedActions = new Set(['add_admin', 'delete_admin', 'approve_partner', 'reject_partner', 'create_recipient', 'update_recipient', 'create_coupon', 'toggle_coupon', 'settle_recipient_commissions', 'add_partner_product_credit', 'record_partner_product_usage', 'delete_partner_credit_entry', 'update_request_status', 'delete_request', 'update', 'save_cost_settings', 'save_product_cost', 'save_partner_terms', 'save_partner_delivery', 'save_customer_followup', 'add_customer_note', 'delete_customer_note', 'log_customer_export']);
+const auditedActions = new Set(['add_admin', 'delete_admin', 'approve_partner', 'reject_partner', 'create_recipient', 'update_recipient', 'create_coupon', 'toggle_coupon', 'settle_recipient_commissions', 'add_partner_product_credit', 'record_partner_product_usage', 'delete_partner_credit_entry', 'update_request_status', 'delete_request', 'update', 'save_cost_settings', 'save_product_cost', 'save_partner_terms', 'save_partner_delivery', 'save_customer_followup', 'decline_cancellation', 'add_customer_note', 'delete_customer_note', 'log_customer_export']);
 const partnerPhases = new Set(['test', 'active', 'half_vale', 'commission_only', 'ended']);
 const percentIn = (value: unknown, max: number) => { const number = Number(value); return value !== '' && value !== null && value !== undefined && Number.isFinite(number) && number >= 0 && number <= max ? number : null; };
 const wholeIn = (value: unknown, max: number) => { const number = Number(value); return Number.isInteger(number) && number >= 0 && number <= max ? number : null; };
 const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 // Pagamentos que pedem atenção no Financeiro (payment_events.decision gravado pela apply_mp_payment).
 const paymentAlertDecisions = ['duplicate_approved', 'amount_mismatch', 'refunded_after_fulfillment', 'mediation', 'partial_refund', 'reversal_other', 'duplicate_order'];
-// Recusa definitiva do estorno: a próxima tentativa usa outra chave de repetição.
-const definitiveRefundFailure = (status: number) => status >= 400 && status < 500 && ![401, 403, 408, 409, 423, 429].includes(status);
 
 // Lê a tabela inteira em páginas, para o relatório nunca sair cortado sem aviso.
 // deno-lint-ignore no-explicit-any
@@ -206,7 +204,19 @@ Deno.serve(async (req: Request) => {
           customer_name: typeof address.name === 'string' ? address.name : '',
         };
       });
-      return json({ count: list.length, latest: list, emailConfigured: orderEmailConfigured() }, 200, origin);
+      // Cancelamentos pedidos pelo cliente nos últimos 7 dias (o painel avisa os novos) e quantos esperam a farmácia.
+      const { data: cancelRows, error: cancelError } = await admin.from('order_cancellations')
+        .select('order_id,mode,status,requested_at,orders(total,shipping_address)')
+        .gte('requested_at', new Date(Date.now() - 7 * 86_400_000).toISOString())
+        .order('requested_at', { ascending: false }).limit(50);
+      if (cancelError) return json({ error: 'unable_to_load_orders' }, 500, origin);
+      // deno-lint-ignore no-explicit-any
+      const cancellations = (cancelRows || []).map((row: Record<string, any>) => {
+        const address = row.orders?.shipping_address && typeof row.orders.shipping_address === 'object' ? row.orders.shipping_address : {};
+        return { id: row.order_id, mode: row.mode, status: row.status, requested_at: row.requested_at, total: row.orders?.total ?? null, customer_name: typeof address.name === 'string' ? address.name : '' };
+      });
+      const openCancellations = cancellations.filter((row: Record<string, unknown>) => ['review', 'refunding'].includes(String(row.status))).length;
+      return json({ count: list.length, latest: list, cancellations, openCancellations, emailConfigured: orderEmailConfigured() }, 200, origin);
     }
 
     if (body.action === 'list') {
@@ -215,7 +225,8 @@ Deno.serve(async (req: Request) => {
         payment_status,payment_reference,paid_payment_id,payment_provider,payment_method,payment_details,paid_at,carrier,tracking_code,
         invoice_number,invoice_url,admin_notes,shipped_at,delivered_at,created_at,updated_at,
         order_items(id,product_id,product_name,unit_price,quantity),
-        payment_attempts(id,method,status,status_detail,provider_payment_id,amount,installments,created_at)
+        payment_attempts(id,method,status,status_detail,provider_payment_id,amount,installments,created_at),
+        order_cancellations(id,mode,status,reason,answer,refund_error,order_status_at_request,requested_at,decided_at,decided_by)
       `).order('created_at', { ascending: false }).limit(250);
       if (error) return json({ error: 'unable_to_load_orders' }, 500, origin);
       return json({ orders: data || [] }, 200, origin);
@@ -625,80 +636,7 @@ Deno.serve(async (req: Request) => {
     // RPC apply_mp_payment (mesma trava e mesmas regras do aviso): pedido em preparo, enviado ou entregue
     // fica estornado sem perder o andamento.
     const mercadoPagoToken = Deno.env.get('MERCADO_PAGO_ACCESS_TOKEN') || '';
-    const getPayment = (paymentId: string) => mpFetch(`/v1/payments/${paymentId}`, { token: mercadoPagoToken, timeoutMs: 15000 });
-    // Chave de repetição do estorno: a mesma em cliques repetidos, timeout e 5xx (o Mercado Pago nunca devolve
-    // duas vezes). Depois de uma recusa definitiva (4xx, sem nada devolvido e sem estorno em andamento no
-    // pagamento), registrada como refund_failed, a próxima tentativa usa outra chave, para não repetir a recusa
-    // guardada (por exemplo, depois de pôr saldo na conta).
-    const refundKey = async (paymentId: string) => {
-      const { count, error } = await admin.from('admin_audit_log').select('id', { count: 'exact', head: true }).eq('action', 'refund_failed').eq('target', paymentId);
-      if (error) return null;
-      const generation = Number(count || 0);
-      return generation > 0 ? `graphene-refund-${paymentId}-${generation}` : `graphene-refund-${paymentId}`;
-    };
-    // Estornos já registrados no pagamento. Com o cabeçalho, o estorno de Pix em contingência aparece como
-    // in_process. 'in_process' = algum em andamento; 'some' = já houve devolução (ou situação desconhecida);
-    // 'none' = nenhum, ou só recusados/cancelados; null = sem resposta do Mercado Pago.
-    const refundsOnPayment = async (paymentId: string) => {
-      const list = await mpFetch(`/v1/payments/${paymentId}/refunds`, { token: mercadoPagoToken, extraHeaders: mpInProcessRefundsHeader, timeoutMs: 15000 });
-      if (!list.ok || !Array.isArray(list.data)) return null;
-      const statuses = list.data.slice(0, 50).map((item: Record<string, unknown>) => String(item?.status || ''));
-      if (statuses.some((status: string) => ['in_process', 'pending', 'authorized'].includes(status))) return 'in_process';
-      if (statuses.some((status: string) => !['rejected', 'cancelled'].includes(status))) return 'some';
-      return 'none';
-    };
-    // deno-lint-ignore no-explicit-any
-    const refundPayment = async (paymentId: string, orderId: string): Promise<{ ok?: boolean; pending?: boolean; refund?: any; error?: string; status?: number }> => {
-      const key = await refundKey(paymentId);
-      if (!key) return { error: 'internal_error', status: 500 };
-      // X-Render-In-Process-Refunds: o estorno de Pix em contingência volta 201 in_process (caminho do 202), não 400.
-      const response = await mpFetch(`/v1/payments/${paymentId}/refunds`, {
-        token: mercadoPagoToken, method: 'POST', body: '{}', idempotencyKey: key, extraHeaders: mpInProcessRefundsHeader, timeoutMs: 20000,
-      });
-      if (response.ok) {
-        // Estorno aceito, mas ainda em processamento: o aviso do Mercado Pago atualiza o pedido quando terminar.
-        if (response.data.status && response.data.status !== 'approved') return { pending: true, refund: response.data };
-        return { ok: true, refund: response.data };
-      }
-      if (response.network) {
-        console.error('refund_failed', 0, 'payment_provider_unavailable');
-        return { error: 'payment_provider_unavailable', status: 502 };
-      }
-      // Já estornado em outro lugar (por exemplo, no site do Mercado Pago): confere o pagamento antes de gravar.
-      const check = await getPayment(paymentId);
-      if (check.ok && check.data.status === 'refunded') return { ok: true, refund: {} };
-      const refund = response.data || {};
-      const detail = `${refund.message || ''} ${JSON.stringify(refund.cause || '')}`.toLowerCase();
-      const error = response.status === 404 ? 'payment_not_found'
-        : /too.old|old_to_be_refunded/.test(detail) ? 'refund_too_old'
-          : /insufficient|balance|saldo/.test(detail) ? 'refund_insufficient_balance'
-            : 'refund_failed';
-      if (!definitiveRefundFailure(response.status)) {
-        console.error('refund_failed', response.status, error);
-        return { error, status: 502 };
-      }
-      // Recusa (4xx). Antes de trocar a chave, confere se não há estorno em andamento ou já feito: um estorno
-      // de Pix em contingência pode voltar 400 com o pagamento ainda 'approved', e uma chave nova mandaria
-      // outro estorno. A chave só muda com o pagamento sem nada devolvido e sem estorno registrado.
-      const existing = check.ok ? await refundsOnPayment(paymentId) : null;
-      if (existing === 'in_process') {
-        console.error('refund_in_process', response.status);
-        return { pending: true, refund: { status: 'in_process' } };
-      }
-      console.error('refund_failed', response.status, error);
-      const refundedSoFar = Number(check.data?.transaction_amount_refunded ?? 0);
-      if (existing === 'none' && refundedSoFar === 0) {
-        await logAdminAction(admin, session.admin_username, 'refund_failed', paymentId, { orderId, status: response.status, error });
-      }
-      return { error, status: 502 };
-    };
-    // Depois do estorno: lê o pagamento de novo e grava pela RPC.
-    const recordRefund = async (paymentId: string) => {
-      const after = await getPayment(paymentId);
-      if (!after.ok) return null;
-      const { data, error } = await admin.rpc('apply_mp_payment', { p_payment: normalizePayment(after.data, paymentId), p_source: 'refund' });
-      return error || !data ? null : data;
-    };
+    const { getPayment, refundPayment, recordRefund } = mpRefunder({ db: admin, token: mercadoPagoToken, actor: session.admin_username, logAction: logAdminAction });
 
     if (body.action === 'refund_order') {
       const orderId = clean(body.orderId, 36);
@@ -813,6 +751,21 @@ Deno.serve(async (req: Request) => {
       return json({ order: updated, applied }, 200, origin);
     }
 
+    // Cancelamento pedido pelo cliente em análise: a farmácia recusa com uma resposta que o cliente vê em Minha conta.
+    // Para aceitar, a farmácia usa Estornar pagamento (o gatilho fecha o cancelamento e cancela o pedido).
+    if (body.action === 'decline_cancellation') {
+      const orderId = clean(body.orderId, 36);
+      const answer = clean(body.answer, 500);
+      if (!uuidPattern.test(orderId)) return json({ error: 'invalid_update' }, 400, origin);
+      if (answer.length < 10) return json({ error: 'answer_required' }, 400, origin);
+      const { data, error } = await admin.from('order_cancellations')
+        .update({ status: 'declined', answer, decided_by: session.admin_username, decided_at: now, updated_at: now })
+        .eq('order_id', orderId).eq('status', 'review').select('id,mode,status,reason,answer,refund_error,order_status_at_request,requested_at,decided_at,decided_by').maybeSingle();
+      if (error) return json({ error: 'unable_to_update_order' }, 500, origin);
+      if (!data) return json({ error: 'cancellation_not_open' }, 409, origin);
+      return json({ cancellation: data }, 200, origin);
+    }
+
     if (body.action === 'update') {
       const orderId = clean(body.orderId, 36);
       const status = clean(body.status, 30);
@@ -836,6 +789,8 @@ Deno.serve(async (req: Request) => {
       if (status === 'shipped' && current.status !== 'shipped') update.shipped_at = now;
       if (status === 'delivered' && current.status !== 'delivered') update.delivered_at = now;
       const { data, error } = await admin.from('orders').update(update).eq('id', orderId).select().single();
+      // O cliente cancelou e o estorno automático está em andamento (gatilho orders_cancellation_guard).
+      if (error?.message === 'cancellation_in_progress') return json({ error: 'cancellation_in_progress' }, 409, origin);
       if (error) return json({ error: 'unable_to_update_order' }, 500, origin);
       return json({ order: data }, 200, origin);
     }

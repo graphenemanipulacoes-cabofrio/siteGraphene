@@ -209,6 +209,7 @@ function CustomerPaymentReturn() {
                         <MessageCircle size={17} aria-hidden="true" /> Falar com a farmácia no WhatsApp
                     </a>
                 </div>
+                {order.status !== 'cancelled' && <p className="return-cancel-note">Mudou de ideia? Você pode <Link to={`/minha-conta?cancelar=${order.id}`}>pedir o cancelamento em Minha conta</Link>. Antes de a farmácia começar o preparo, o reembolso é na hora.</p>}
                 <Link className="purchase-continue" to="/produtos">Continuar comprando</Link>
             </div>
         </div></section></StoreLayout>;

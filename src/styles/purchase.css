@@ -229,6 +229,7 @@
 .return-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
 .return-actions.is-compact{grid-template-columns:1fr}
 .purchase-return.is-confirmed .purchase-continue{margin-top:0}
+.return-cancel-note{margin:0;text-align:center;font-size:.78rem;line-height:1.5;color:var(--text-dim,#a5b8cc)}.return-cancel-note a{color:var(--purchase-green);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:700px){
   .purchase-return.is-confirmed{padding:22px 18px;gap:18px}
   .return-hero{grid-template-columns:1fr;gap:12px}

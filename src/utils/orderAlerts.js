@@ -25,6 +25,24 @@ export function paidOrderAlertText(order) {
     };
 }
 
+// Cancelamento pedido pelo cliente (paid_orders_summary.cancellations): avisa pedido novo para analisar,
+// estorno automático em andamento ou feito. A chave inclui a situação para avisar também quando um
+// estorno automático falha e o pedido passa para análise. Recusa e estorno feito pela farmácia não avisam.
+export const cancellationAlertKey = item => `${item?.id}:${item?.status}`;
+export function cancellationAlertItems(cancellations) {
+    return (Array.isArray(cancellations) ? cancellations : [])
+        .filter(item => item && item.id && (['review', 'refunding'].includes(item.status) || (item.status === 'refunded' && item.mode === 'auto')))
+        .map(item => ({ ...item, id: cancellationAlertKey(item), orderId: item.id }));
+}
+export function cancellationAlertText(item) {
+    const code = orderNumber(item?.orderId);
+    const firstName = String(item?.customer_name || '').trim().split(/\s+/)[0] || '';
+    const description = [money(item?.total), firstName].filter(Boolean).join(' · ');
+    if (item?.status === 'review') return { title: `Pedido de cancelamento #${code} para analisar`, description };
+    if (item?.status === 'refunding') return { title: `Cliente cancelou o pedido #${code}`, description: `${description} · reembolso em andamento, não prepare` };
+    return { title: `Cliente cancelou o pedido #${code}`, description: `${description} · reembolso automático feito` };
+}
+
 export function browserNotificationState() {
     if (typeof window === 'undefined' || typeof window.Notification === 'undefined') return 'unsupported';
     return window.Notification.permission || 'default';

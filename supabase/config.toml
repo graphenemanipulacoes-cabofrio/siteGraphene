@@ -45,3 +45,8 @@ verify_jwt = false
 [functions.customer-signup]
 # Public sign-up: no login yet. The handler applies server-side rate limits.
 verify_jwt = false
+
+[functions.order-cancel]
+# Cancelamento pedido pelo cliente. The handler validates the customer JWT with auth.getUser().
+# Published from the dashboard, "Verify JWT" must also be turned off there.
+verify_jwt = false

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, CreditCard, ExternalLink, FileText, LoaderCircle, MapPin, PackageCheck, RefreshCw, RotateCcw, Search, TriangleAlert, Truck, UserRound } from 'lucide-react';
+import { Bell, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, CreditCard, ExternalLink, FileText, LoaderCircle, MapPin, PackageCheck, RefreshCw, RotateCcw, Search, TriangleAlert, Truck, UserRound, XCircle } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { getSession } from '../utils/security';
 import { safeLink } from '../utils/counter';
 import { canRefund, refundErrorMessage } from '../utils/refund';
 import { browserNotificationState } from '../utils/orderAlerts';
+import { orderCancellation } from '../utils/orderCancellation';
 import { toast } from 'sonner';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -26,6 +27,13 @@ const reconcileMessages = {
     order_not_found: 'Pedido não encontrado.',
 };
 const statusOptions = Object.entries(statusMap);
+// Cancelamento pedido pelo cliente em Minha conta (função order-cancel).
+const cancelStatusMap = { refunding: 'Reembolso em andamento', review: 'Para analisar', refunded: 'Reembolsado', declined: 'Recusado' };
+const isOpenCancellation = cancellation => ['review', 'refunding'].includes(cancellation?.status);
+const declineMessages = {
+    answer_required: 'Escreva uma resposta para o cliente (pelo menos 10 letras).',
+    cancellation_not_open: 'Este pedido de cancelamento já foi resolvido. Atualize a lista.',
+};
 
 const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refreshSignal = 0, emailConfigured = null, onOrdersChanged }) => {
     const [orders, setOrders] = useState([]);
@@ -39,6 +47,7 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
     const [refund, setRefund] = useState({ orderId: '', reason: '', confirmed: false, busy: false });
     const [reconciling, setReconciling] = useState('');
     const [notifyState, setNotifyState] = useState(() => browserNotificationState());
+    const [decline, setDecline] = useState({ orderId: '', answer: '', busy: false });
 
     const invoke = useCallback(async body => {
         const session = getSession();
@@ -122,7 +131,8 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
         if (error) {
             const messages = {
                 payment_not_confirmed: 'O pedido ainda não tem pagamento confirmado.',
-                shipping_data_required: 'Informe a transportadora e o código de rastreio antes de marcar como enviado.'
+                shipping_data_required: 'Informe a transportadora e o código de rastreio antes de marcar como enviado.',
+                cancellation_in_progress: 'O cliente cancelou este pedido e o reembolso está em andamento. Não prepare nem envie.'
             };
             toast.error(messages[error] || 'Não foi possível atualizar o pedido.');
             return;
@@ -146,6 +156,7 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
             return;
         }
         closeRefund();
+        if (orderCancellation(order)) loadOrders();
         if (data?.pending) {
             toast.success('O Mercado Pago aceitou o estorno e está processando. O pedido atualiza sozinho quando terminar.');
             return;
@@ -154,6 +165,23 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
         setDrafts(current => ({ ...current, [order.id]: { ...current[order.id], status: data.order?.status || order.status } }));
         onOrdersChanged?.();
         toast.success(`Estorno de ${money(data.amount ?? order.total)} feito. O valor volta ao cliente pelo mesmo meio de pagamento.`);
+    };
+
+    // Recusa do cancelamento pedido pelo cliente, com resposta que ele vê em Minha conta.
+    const declineCancellation = async order => {
+        if (decline.busy) return;
+        setDecline(current => ({ ...current, busy: true }));
+        const { data, error } = await invoke({ action: 'decline_cancellation', orderId: order.id, answer: decline.answer });
+        if (error) {
+            setDecline(current => ({ ...current, busy: false }));
+            toast.error(declineMessages[error] || 'Não foi possível registrar a resposta agora.');
+            if (error === 'cancellation_not_open') loadOrders();
+            return;
+        }
+        setDecline({ orderId: '', answer: '', busy: false });
+        setOrders(current => current.map(item => item.id === order.id ? { ...item, order_cancellations: [data.cancellation] } : item));
+        onOrdersChanged?.();
+        toast.success('Resposta registrada. O cliente vê a recusa em Minha conta.');
     };
 
     // Busca no Mercado Pago os pagamentos do pedido e aplica cada um (reserva para um aviso perdido).
@@ -178,7 +206,7 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
         const term = search.trim().toLowerCase();
         return orders.filter(order => {
             const address = order.shipping_address || {};
-            const matchesFilter = filter === 'all' || order.status === filter;
+            const matchesFilter = filter === 'all' || (filter === 'cancel_requests' ? isOpenCancellation(orderCancellation(order)) : order.status === filter);
             const haystack = `${order.id} ${order.customer_email} ${order.customer_document || ''} ${address.name || ''} ${address.phone || ''} ${address.address || ''}`.toLowerCase();
             return matchesFilter && (!term || haystack.includes(term));
         });
@@ -189,10 +217,24 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
         waitingPrep: orders.filter(order => order.payment_status === 'paid' && order.status === 'paid').length,
         preparation: orders.filter(order => order.status === 'paid' || order.status === 'processing').length,
         shipped: orders.filter(order => order.status === 'shipped').length,
+        openCancellations: orders.filter(order => isOpenCancellation(orderCancellation(order))).length,
         total: orders.length
     }), [orders]);
 
     return <section className="admin-orders">
+        {summary.openCancellations > 0 && <div className="order-alerts-bar is-cancel" role="status">
+            <div className="order-alerts-copy">
+                <XCircle size={18} aria-hidden="true" />
+                <div>
+                    <strong>{summary.openCancellations === 1 ? '1 pedido de cancelamento do cliente para resolver' : `${summary.openCancellations} pedidos de cancelamento do cliente para resolver`}</strong>
+                    <span>O cliente tem direito de desistir em até 7 dias depois de receber (art. 49 do CDC). Responda logo: estorne ou recuse com uma resposta.</span>
+                </div>
+            </div>
+            <div className="order-alerts-actions">
+                {filter !== 'cancel_requests' && <button type="button" className="order-alert-btn is-primary" onClick={() => setFilter('cancel_requests')}>Ver cancelamentos</button>}
+            </div>
+        </div>}
+
         {(summary.waitingPrep > 0 || notifyState === 'default' || emailConfigured === false) && <div className="order-alerts-bar" role="status">
             <div className="order-alerts-copy">
                 <Bell size={18} aria-hidden="true" />
@@ -218,6 +260,7 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
             <label><Search size={17}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar cliente, pedido, CPF ou telefone" /></label>
             <select value={filter} onChange={event => setFilter(event.target.value)}>
                 <option value="all">Todos os status</option>
+                <option value="cancel_requests">Cancelamento pedido pelo cliente</option>
                 {statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             <button onClick={loadOrders} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''}/> Atualizar</button>
@@ -229,9 +272,10 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
                 const address = order.shipping_address || {};
                 const draft = drafts[order.id] || {};
                 const isOpen = expanded === order.id;
+                const cancellation = orderCancellation(order);
                 return <article className={`admin-order-card ${isOpen ? 'expanded' : ''}`} key={order.id}>
                     <button className="order-card-summary" onClick={() => openOrder(order)}>
-                        <span className={`order-status status-${order.status}`}>{statusMap[order.status] || order.status}</span>
+                        <span className={`order-status status-${order.status}`}>{statusMap[order.status] || order.status}{cancellation && <em className={`order-cancel-badge cancel-${cancellation.status}`}>Cancelamento: {cancelStatusMap[cancellation.status] || cancellation.status}</em>}</span>
                         <div><strong>#{order.id.slice(-8).toUpperCase()}</strong><small>{dateTime(order.created_at)}</small></div>
                         <div><strong>{address.name || order.customer_email}</strong><small>{order.customer_email}</small></div>
                         <div className="order-payment"><strong>{money(order.total)}</strong><small className={`payment-${order.payment_status}`}>{paymentMap[order.payment_status]}</small></div>
@@ -253,6 +297,30 @@ const AdminOrders = ({ onUnauthorized, focusOrderId = '', onFocusHandled, refres
                                 {['pending', 'failed'].includes(order.payment_status) && <button type="button" className="reconcile-open" onClick={() => reconcileOrder(order)} disabled={Boolean(reconciling)}>{reconciling === order.id ? <LoaderCircle className="spin" size={15}/> : <Search size={15}/>} Conferir no Mercado Pago</button>}
                             </section>
                         </div>
+
+                        {cancellation && <section className={`order-cancel-request cancel-${cancellation.status}`}><h3><XCircle/> Cancelamento pedido pelo cliente</h3>
+                            <dl>
+                                <div><dt>Pedido em</dt><dd>{dateTime(cancellation.requested_at)}</dd></div>
+                                <div><dt>Situação</dt><dd>{cancelStatusMap[cancellation.status] || cancellation.status}</dd></div>
+                                <div><dt>Tipo</dt><dd>{cancellation.mode === 'auto' ? 'Automático (antes do preparo)' : `Análise (pedido estava "${statusMap[cancellation.order_status_at_request] || cancellation.order_status_at_request}")`}</dd></div>
+                                {cancellation.decided_at && <div><dt>Resolvido em</dt><dd>{dateTime(cancellation.decided_at)}{cancellation.decided_by ? ` · ${cancellation.decided_by}` : ''}</dd></div>}
+                            </dl>
+                            <p><strong>Motivo do cliente:</strong> {cancellation.reason || 'não informado'}</p>
+                            {cancellation.refund_error && cancellation.status === 'review' && <p className="refund-hint">O reembolso automático não foi feito: {refundErrorMessage(cancellation.refund_error)}</p>}
+                            {cancellation.status === 'refunding' && <p className="refund-hint">O Mercado Pago está processando o reembolso. Não prepare nem envie este pedido.</p>}
+                            {cancellation.status === 'declined' && <p><strong>Resposta ao cliente:</strong> {cancellation.answer}</p>}
+                            {cancellation.status === 'review' && decline.orderId !== order.id && <div className="refund-actions is-start">
+                                {canRefund(order) && refund.orderId !== order.id && <button type="button" className="refund-confirm" onClick={() => openRefund(order)}><RotateCcw size={15}/> Aceitar e estornar</button>}
+                                <button type="button" className="refund-back" onClick={() => setDecline({ orderId: order.id, answer: '', busy: false })}>Recusar com resposta</button>
+                            </div>}
+                            {cancellation.status === 'review' && decline.orderId === order.id && <div className="order-cancel-decline">
+                                <label>Resposta ao cliente (ele vê em Minha conta)<textarea value={decline.answer} maxLength={500} rows={3} onChange={event => setDecline(current => ({ ...current, answer: event.target.value }))} placeholder="Ex.: o produto já foi entregue há mais de 7 dias. Fale com a gente pelo WhatsApp." /></label>
+                                <div className="refund-actions">
+                                    <button type="button" className="refund-back" onClick={() => setDecline({ orderId: '', answer: '', busy: false })} disabled={decline.busy}>Voltar</button>
+                                    <button type="button" className="refund-confirm" onClick={() => declineCancellation(order)} disabled={decline.busy || decline.answer.trim().length < 10}>{decline.busy ? <LoaderCircle className="spin"/> : <XCircle size={16}/>} Recusar cancelamento</button>
+                                </div>
+                            </div>}
+                        </section>}
 
                         {refund.orderId === order.id && canRefund(order) && <section className="refund-panel" aria-labelledby={`refund-${order.id}`}>
                             <h3 id={`refund-${order.id}`}><TriangleAlert/> Estornar {money(order.total)}</h3>
@@ -310,6 +378,11 @@ const styles = `
 .refund-panel .refund-check{display:flex;align-items:flex-start;gap:9px;font-size:.78rem;color:#f8fafc}.refund-check input{width:18px;height:18px;margin-top:1px;accent-color:#fb7185;flex:0 0 auto}
 .refund-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.refund-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 15px;border-radius:8px;font-weight:800;font-size:.75rem;cursor:pointer}.refund-back{border:1px solid rgba(203,213,225,.16);background:transparent;color:#cbd5e1}.refund-confirm{border:0;background:#fb7185;color:#2a0a10}.refund-confirm:disabled,.refund-back:disabled{opacity:.5;cursor:not-allowed}
 .refund-hint{font-weight:600;color:#fcd36c;line-height:1.4}
+.order-cancel-badge{display:block;margin-top:4px;font-style:normal;font-size:.62rem;font-weight:800;color:#fda4af}.order-cancel-badge.cancel-refunded{color:#86efac}.order-cancel-badge.cancel-declined{color:#cbd5e1}
+.order-cancel-request{display:grid;gap:10px;margin-bottom:12px;padding:17px;border:1px solid rgba(251,113,133,.38);border-radius:12px;background:rgba(127,29,29,.12)}.order-cancel-request.cancel-refunded,.order-cancel-request.cancel-declined{border-color:rgba(203,213,225,.16);background:rgba(255,255,255,.03)}.order-cancel-request h3 svg{color:#fb7185!important}.order-cancel-request p{font-size:.8rem;line-height:1.55;color:#e2e8f0}.order-cancel-request dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.order-cancel-decline{display:grid;gap:10px}.order-cancel-decline label{display:grid;gap:6px;font-size:.68rem;font-weight:700;color:#cbd5e1}.order-cancel-decline textarea{padding:10px;border:1px solid rgba(203,213,225,.16);border-radius:8px;background:#0a1524;color:#f8fafc;outline:0;font:inherit;resize:vertical}
+.refund-actions.is-start{justify-content:flex-start}
+.order-alerts-bar.is-cancel{border-color:rgba(251,113,133,.45);background:linear-gradient(135deg,rgba(64,14,24,.85),rgba(39,9,18,.9))}.order-alerts-bar.is-cancel .order-alerts-copy svg{color:#fb7185}
 .reconcile-open{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:9px 12px;border:1px solid rgba(103,220,243,.35);border-radius:8px;background:rgba(34,199,232,.08);color:#80e8f9;font-size:.74rem;font-weight:800;cursor:pointer}.reconcile-open:hover{background:rgba(34,199,232,.15)}.reconcile-open:disabled{opacity:.55;cursor:wait}
 .order-attempts{margin-bottom:12px;padding:17px;border:1px solid rgba(203,213,225,.1);border-radius:12px;background:rgba(5,14,26,.38)}.order-attempts>div{display:grid;grid-template-columns:110px 1fr 170px 140px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(203,213,225,.07);font-size:.76rem;color:#c4d0de}.order-attempts>div:last-child{border-bottom:0}.order-attempts small{color:#8d9db0;text-align:right}.attempt-approved{color:#65e7b5}.attempt-rejected,.attempt-cancelled,.attempt-error,.attempt-charged_back{color:#fda4af}.attempt-in_process,.attempt-in_mediation{color:#fcd36c}
 @media(max-width:680px){.order-attempts>div{grid-template-columns:1fr auto}.order-attempts small{text-align:left}}
