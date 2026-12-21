@@ -44,6 +44,7 @@ const Footer = () => {
                     <h4>Institucional</h4>
                     <ul className="footer-links">
                         <li><Link to="/sobre">Sobre a Graphène</Link></li>
+                        <li><Link to="/farmacia-de-manipulacao-cabo-frio">Farmácia de manipulação em Cabo Frio</Link></li>
                         <li><Link to="/compras">Compra, pagamento e entrega</Link></li>
                         <li><Link to="/trocas">Trocas e devoluções</Link></li>
                         <li><Link to="/privacidade">Privacidade e dados pessoais</Link></li>

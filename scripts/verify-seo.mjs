@@ -4,13 +4,13 @@ import { getBusinessStructuredData } from '../src/seo/businessSchema.js';
 import { pageMetadata, privatePaths, SITE_URL } from '../src/seo/config.js';
 
 // Run after npm run build: node scripts/verify-seo.mjs
-for (const pathname of ['/', '/sobre']) {
+for (const pathname of ['/', '/sobre', '/farmacia-de-manipulacao-cabo-frio']) {
     const schema = getBusinessStructuredData(pathname);
     const pharmacy = schema['@graph'].find(item => item['@type'] === 'Pharmacy');
     assert.equal(pharmacy.legalName, 'MEDEIROS CORDEIRO FARMACIA LTDA');
     assert.equal(pharmacy.taxID, '50.380.346/0001-30');
     assert.equal(pharmacy.openingHoursSpecification[0].closes, '18:00');
-    assert.equal(pharmacy.openingHoursSpecification[1].closes, '13:00');
+    assert.equal(pharmacy.openingHoursSpecification[1].closes, '18:00');
     assert.equal(pharmacy.aggregateRating, undefined);
     assert.equal(pharmacy.hasCertification, undefined);
     const filename = pathname === '/' ? 'index' : pathname.slice(1);

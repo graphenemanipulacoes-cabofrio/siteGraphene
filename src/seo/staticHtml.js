@@ -2,6 +2,7 @@
 // É o mesmo para todos os visitantes e robôs. O React substitui esta versão quando monta a página.
 import { business } from '../data/business.js';
 import { PRESCRIPTION_PAGES_ENABLED } from '../data/publicChannels.js';
+import { CITY_PAGE_PATH, CITY_PAGE_SECTIONS } from '../data/cityPage.js';
 import { LEGAL_NOTICE, PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts.js';
 import { GOALS } from '../utils/productGoals.js';
 import { lightImage, resolveProductImage } from '../utils/productImages.js';
@@ -54,7 +55,7 @@ export function renderPage(shell, { title, description, canonical, robots = INDE
 }
 
 const prescriptionLinks = PRESCRIPTION_PAGES_ENABLED ? '<a href="/receita">Solicitar orçamento</a><a href="/ativos">Matérias-primas</a><a href="/prescritores">Profissionais de saúde</a>' : '';
-const siteLinks = `<nav aria-label="Seções do site"><a href="/produtos">Produtos</a>${prescriptionLinks}<a href="/laboratorio">O laboratório</a><a href="/avaliacoes">Avaliações</a><a href="/parceiros">Programa de parceiros</a><a href="/sobre">Sobre a Graphène</a><a href="/compras">Compra, pagamento e entrega</a><a href="/trocas">Trocas e devoluções</a><a href="/privacidade">Privacidade</a><a href="${WHATSAPP}">WhatsApp</a></nav>`;
+const siteLinks = `<nav aria-label="Seções do site"><a href="/produtos">Produtos</a>${prescriptionLinks}<a href="/laboratorio">O laboratório</a><a href="/avaliacoes">Avaliações</a><a href="/parceiros">Programa de parceiros</a><a href="/sobre">Sobre a Graphène</a><a href="/farmacia-de-manipulacao-cabo-frio">Farmácia de manipulação em Cabo Frio</a><a href="/compras">Compra, pagamento e entrega</a><a href="/trocas">Trocas e devoluções</a><a href="/privacidade">Privacidade</a><a href="${WHATSAPP}">WhatsApp</a></nav>`;
 
 const paymentAndDelivery = '<section><h2>Pagamento e entrega</h2><p>O pagamento é feito no ambiente do Mercado Pago, com Pix ou cartão de crédito. Enviamos para todo o Brasil: informe o CEP para ver o valor e o prazo antes de comprar. Na Região dos Lagos, a entrega é feita por motoboy ou você pode retirar na loja.</p></section>';
 
@@ -79,13 +80,15 @@ const pageSections = {
     '/': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li>${escapeHtml(goal.label)}</li>`).join('')}</ul><p><a href="/produtos">Ver todos os produtos</a></p></section>${purchaseSteps}${paymentAndDelivery}`,
     '/produtos': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li><a href="/produtos?categoria=${goal.id}">${escapeHtml(goal.label)}</a></li>`).join('')}</ul></section>${purchaseSteps}${paymentAndDelivery}`,
     '/compras': () => `${purchaseSteps}${paymentAndDelivery}`,
+    [CITY_PAGE_PATH]: () => CITY_PAGE_SECTIONS.map(section => `<section>${section.title ? `<h2>${escapeHtml(section.title)}</h2>` : ''}<p>${escapeHtml(section.text)}</p></section>`).join('') + `<p><a href="${WHATSAPP}">Enviar receita pelo WhatsApp</a></p>`,
     '/trocas': () => `<section><h2>Como solicitar</h2>${RETURN_POLICY.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`,
 };
 
 export function pageBody(pathname) {
     const metadata = pageMetadata[pathname] || productMetadata;
-    const heading = pathname === '/' ? 'Graphène: farmácia de manipulação com entrega em todo o Brasil' : metadata.title.split(' | ')[0];
-    return pageFrame(`<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(metadata.description)}</p>${pageSections[pathname]?.() || ''}`);
+    const heading = pathname === '/' ? 'Graphène: farmácia de manipulação com entrega em todo o Brasil' : metadata.h1 || metadata.title.split(' | ')[0];
+    const intro = pathname === CITY_PAGE_PATH ? '' : `<p>${escapeHtml(metadata.description)}</p>`;
+    return pageFrame(`<h1>${escapeHtml(heading)}</h1>${intro}${pageSections[pathname]?.() || ''}`);
 }
 
 // Preços à venda: das quantidades com preço ou, sem quantidades, o preço do produto.

@@ -44,6 +44,11 @@ export const pageMetadata = {
         title: 'Sobre a Graphène | Cabo Frio, RJ',
         description: 'Conheça a Graphène em Cabo Frio: endereço, horários, CNPJ e informações dos registros CRF-RJ e AFE da Anvisa.'
     },
+    '/farmacia-de-manipulacao-cabo-frio': {
+        title: 'Farmácia de Manipulação em Cabo Frio | GRAPHENE',
+        h1: 'Farmácia de manipulação em Cabo Frio',
+        description: 'GRAPHENE Farmácia de Manipulação em Cabo Frio (Rua Itajurú, 300, Centro). Fórmulas magistrais sob prescrição, atendimento pelo WhatsApp (22) 99936-1256, entrega na região e Sedex para todo o Brasil.'
+    },
     '/compras': {
         title: 'Compra, pagamento e entrega | Graphène',
         description: 'Veja o fluxo de compra da Graphène, as opções de pagamento no Mercado Pago e como conferir a entrega antes de pagar.'

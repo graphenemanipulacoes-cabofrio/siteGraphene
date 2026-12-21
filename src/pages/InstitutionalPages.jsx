@@ -3,10 +3,12 @@ import { ArrowRight, Clock3, Instagram, MapPin, MessageCircle, ShieldCheck } fro
 import StoreLayout from '../components/StoreLayout';
 import { config, getWhatsAppUrl } from '../config';
 import { business } from '../data/business';
+import { CITY_PAGE_H1, CITY_PAGE_SECTIONS } from '../data/cityPage';
 import { PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts';
 
 const institutionalLinks = [
     { to: '/sobre', label: 'Sobre a Graphène' },
+    { to: '/farmacia-de-manipulacao-cabo-frio', label: 'Farmácia em Cabo Frio' },
     { to: '/compras', label: 'Compra, pagamento e entrega' },
     { to: '/trocas', label: 'Trocas e devoluções' },
     { to: '/privacidade', label: 'Privacidade e dados' },
@@ -93,6 +95,28 @@ export function AboutPage() {
                     <div className="institutional-actions">
                         <a className="institutional-button" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} /> WhatsApp {config.WHATSAPP_NUMBER.replace(/^55(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')}</a>
                         <a className="institutional-secondary" href="https://www.instagram.com/graphene_manipulacoes" target="_blank" rel="noopener noreferrer"><Instagram size={17} /> Instagram</a>
+                    </div>
+                </section>
+            </InstitutionalLayout>
+        </StoreLayout>
+    );
+}
+
+export function CityPage() {
+    const [intro, ...sections] = CITY_PAGE_SECTIONS;
+    return (
+        <StoreLayout>
+            <InstitutionalLayout eyebrow="Graphène em Cabo Frio" title={CITY_PAGE_H1} intro={intro.text}>
+                {sections.map(section => (
+                    <section key={section.title}>
+                        <h2>{section.title}</h2>
+                        <p>{section.text}</p>
+                    </section>
+                ))}
+                <section>
+                    <div className="institutional-actions">
+                        <a className="institutional-button" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} /> Enviar receita pelo WhatsApp</a>
+                        <Link className="institutional-secondary" to="/produtos">Ver produtos<ArrowRight size={15} /></Link>
                     </div>
                 </section>
             </InstitutionalLayout>

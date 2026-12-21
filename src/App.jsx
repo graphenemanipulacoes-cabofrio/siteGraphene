@@ -33,6 +33,7 @@ const PasswordResetPage = lazy(() => import('./pages/PasswordResetPage'));
 const AboutPage = lazy(() => import('./pages/InstitutionalPages').then(module => ({ default: module.AboutPage })));
 const PrivacyPage = lazy(() => import('./pages/InstitutionalPages').then(module => ({ default: module.PrivacyPage })));
 const PurchaseInfoPage = lazy(() => import('./pages/InstitutionalPages').then(module => ({ default: module.PurchaseInfoPage })));
+const CityPage = lazy(() => import('./pages/InstitutionalPages').then(module => ({ default: module.CityPage })));
 const ReturnsPage = lazy(() => import('./pages/InstitutionalPages').then(module => ({ default: module.ReturnsPage })));
 // Amostra da área de uma parceira, para mostrar a ela antes do cadastro real (fora do Google).
 const PartnerPreviewPage = lazy(() => import('./pages/PartnerPreviewPage'));
@@ -72,6 +73,7 @@ function App() {
           <Route path="/pedido/retorno" element={<PaymentReturnPage />} />
           <Route path="/redefinir-senha" element={<PasswordResetPage />} />
           <Route path="/sobre" element={<AboutPage />} />
+          <Route path="/farmacia-de-manipulacao-cabo-frio" element={<CityPage />} />
           <Route path="/privacidade" element={<PrivacyPage />} />
           <Route path="/compras" element={<PurchaseInfoPage />} />
           <Route path="/trocas" element={<ReturnsPage />} />
