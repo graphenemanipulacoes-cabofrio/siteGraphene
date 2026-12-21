@@ -6,6 +6,7 @@ import { CITY_PAGE_PATH, CITY_PAGE_SECTIONS } from '../data/cityPage.js';
 import { PURCHASE_FAQS } from '../data/aiGuide.js';
 import { LEGAL_NOTICE, PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts.js';
 import { GOALS, goalLabel, goalOf } from '../utils/productGoals.js';
+import { isOutOfStock, outOfStockReason } from '../utils/productAvailability.js';
 import { lightImage, resolveProductImage } from '../utils/productImages.js';
 import { DEFAULT_IMAGE, SITE_URL, pageMetadata, productMetadata } from './config.js';
 
@@ -113,10 +114,11 @@ export const productUrl = product => `${SITE_URL}/produto/${encodeURIComponent(p
 function productStructuredData(product) {
     const prices = productPrices(product);
     const category = goalLabel(goalOf(product));
+    const outOfStock = isOutOfStock(product);
     const offer = {
         url: productUrl(product),
         priceCurrency: 'BRL',
-        availability: 'https://schema.org/InStock',
+        availability: outOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
         itemCondition: 'https://schema.org/NewCondition',
         eligibleRegion: { '@type': 'Country', name: 'BR' },
         seller: { '@type': 'Pharmacy', '@id': `${SITE_URL}/#pharmacy`, name: business.name },
@@ -144,16 +146,19 @@ function productStructuredData(product) {
 }
 
 function productBody(product) {
+    const outOfStock = isOutOfStock(product);
     const prices = productPrices(product);
     const sizes = (Array.isArray(product.options?.sizes) ? product.options.sizes : []).filter(size => size?.label && Number(size.price) > 0);
-    const priceLine = !prices.length ? 'Consulte o valor' : `${prices.length > 1 ? 'A partir de ' : ''}${money.format(Math.min(...prices))}`;
+    const priceLine = outOfStock
+        ? `Temporariamente esgotado — ${escapeHtml(outOfStockReason(product))}`
+        : !prices.length ? 'Consulte o valor' : `${prices.length > 1 ? 'A partir de ' : ''}${money.format(Math.min(...prices))}`;
     const details = (title, text) => (text ? `<section><h2>${title}</h2><p style="white-space:pre-line">${escapeHtml(text)}</p></section>` : '');
     return pageFrame([
         `<h1>${escapeHtml(product.name)}</h1>`,
         `<p><img src="${escapeHtml(lightImage(resolveProductImage(product)))}" alt="${escapeHtml(product.name)}" width="220" height="220" /></p>`,
         product.description ? `<p>${escapeHtml(product.description)}</p>` : '',
         `<p><strong>${priceLine}</strong></p>`,
-        sizes.length > 1 ? `<ul>${sizes.map(size => `<li>${escapeHtml(size.label)}: ${money.format(Number(size.price))}</li>`).join('')}</ul>` : '',
+        !outOfStock && sizes.length > 1 ? `<ul>${sizes.map(size => `<li>${escapeHtml(size.label)}: ${money.format(Number(size.price))}</li>`).join('')}</ul>` : '',
         details('Composição', product.composition),
         details('Advertências', product.warnings),
         '<p>Preparado no nosso laboratório em Cabo Frio, com farmacêutico responsável.</p>',

@@ -14,6 +14,7 @@ import { pendingPaymentFrom } from '../utils/paymentViews';
 import { money, validCpf } from '../utils/commerce';
 import { isAdminPreview } from '../utils/adminPreview';
 import { variantText } from '../utils/productOptions';
+import { isOutOfStock, outOfStockReason } from '../utils/productAvailability';
 import { deliveryFromOrder, fillEmpty } from '../utils/lastDelivery';
 import { FreeShippingProgress } from '../components/ShippingEstimator';
 import { STORE_ADDRESS, cleanZip, deliveryText, formatZip, lookupAddress, useShippingConfig, useShippingQuote } from '../utils/shipping';
@@ -151,6 +152,14 @@ function CustomerCheckout() {
             const synced = await syncCart();
             if (!synced.ok || synced.userId !== customer?.id) throw new Error('Não foi possível sincronizar seu carrinho. Verifique sua conexão e tente novamente. Os produtos foram mantidos.');
             if (cartSignature(synced.items) !== cartSignature(cart)) throw new Error('Seu carrinho foi atualizado em outro acesso. Confira os produtos no resumo e clique em revisar novamente.');
+            const ids = [...new Set(synced.items.map(item => String(item.id)))].filter(id => /^\d+$/.test(id));
+            if (ids.length) {
+                const { data: catalogRows, error: catalogError } = await supabase.from('produtos').select('id, name, options').in('id', ids);
+                if (!catalogError && Array.isArray(catalogRows)) {
+                    const soldOut = catalogRows.find(row => isOutOfStock(row));
+                    if (soldOut) throw new Error(`${soldOut.name}: ${outOfStockReason(soldOut)} Remova o item no carrinho para continuar.`);
+                }
+            }
             const body = {
                 items: synced.items.map(item => ({ productId: item.id, quantity: item.quantity, size: item.size || undefined, flavor: item.flavor || undefined })),
                 shipping: { ...form, cpf: undefined, address: `${form.address.trim()}, ${form.neighborhood.trim()} — ${form.city.trim()}/${form.state}` },

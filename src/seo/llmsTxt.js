@@ -13,6 +13,7 @@ import {
     STORE_WHATSAPP_URL,
 } from '../data/aiGuide.js';
 import { GOALS, goalLabel, goalOf } from '../utils/productGoals.js';
+import { isOutOfStock, orderCatalogProducts, outOfStockReason } from '../utils/productAvailability.js';
 import { SITE_URL } from './config.js';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -105,7 +106,7 @@ export function renderLlmsTxt() {
 export function renderLlmsFullTxt(products = []) {
     const base = renderLlmsTxt().trimEnd();
     const groups = new Map(GOALS.map(goal => [goal.id, []]));
-    for (const product of products) {
+    for (const product of orderCatalogProducts(products)) {
         const key = goalOf(product);
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(product);
@@ -130,11 +131,13 @@ export function renderLlmsFullTxt(products = []) {
                 : prices.length === 1
                     ? money.format(prices[0])
                     : `a partir de ${money.format(Math.min(...prices))}`;
-            sections.push(`#### ${name}`);
+            const outOfStock = isOutOfStock(product);
+            sections.push(`#### ${name}${outOfStock ? ' (Esgotado)' : ''}`);
             sections.push(`- Link: ${productLink(product)}`);
             sections.push(`- Categoria: ${goalLabel(goal.id)}`);
-            sections.push(`- Preço: ${priceSummary}`);
-            if (sizes.length > 1) {
+            sections.push(`- Disponibilidade: ${outOfStock ? `Esgotado temporariamente (${outOfStockReason(product)})` : prices.length ? 'Em estoque' : 'Sob consulta'}`);
+            sections.push(`- Preço: ${outOfStock ? 'Indisponível no momento' : priceSummary}`);
+            if (!outOfStock && sizes.length > 1) {
                 sections.push(`- Opções: ${sizes.map(size => `${clean(size.label)} (${money.format(Number(size.price))})`).join('; ')}`);
             }
             if (product.description) sections.push(`- Descrição: ${clean(product.description)}`);

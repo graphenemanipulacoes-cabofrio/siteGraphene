@@ -95,7 +95,7 @@ const Header = ({ onSearchChange, searchTerm, showSearch = false }) => {
     };
     const search = showSearch && <form role="search" className="gh-search" onSubmit={submitSearch}>
         <Search size={17} aria-hidden="true" />
-        <input type="search" enterKeyHint="search" aria-label="Buscar produtos" placeholder="Buscar creatina, melatonina, coenzima Q10…" value={searchTerm || ''} onChange={event => onSearchChange?.(event.target.value)} />
+        <input type="search" enterKeyHint="search" aria-label="Buscar produtos" placeholder="Buscar whey, melatonina, coenzima Q10…" value={searchTerm || ''} onChange={event => onSearchChange?.(event.target.value)} />
     </form>;
 
     return <>

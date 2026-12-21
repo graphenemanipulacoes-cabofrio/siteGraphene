@@ -13,6 +13,7 @@ import { useStore } from '../context/StoreContext';
 import { money } from '../utils/commerce';
 import { productPhoto, restoreOriginalImage } from '../utils/productImages';
 import { NATURAL_FLAVOR, flavorName, productOptions, useFlavors, variantPrice } from '../utils/productOptions';
+import { isOutOfStock, outOfStockReason } from '../utils/productAvailability';
 import { STORE_ADDRESS, WHATSAPP_URL, useShippingConfig } from '../utils/shipping';
 import { useProductSeo } from '../components/SeoManager';
 import '../styles/purchase.css';
@@ -70,9 +71,10 @@ export default function ProductPage() {
     }));
     const missingSize = options.hasSizes && !size;
     const missingFlavor = options.hasFlavors && !flavor;
+    const outOfStock = isOutOfStock(product);
     const price = variantPrice(product, size, flavor);
     const lowest = options.hasSizes ? Math.min(...options.availableSizes.map(item => item.price)) : Number(product?.price);
-    const purchasable = options.hasSizes ? options.availableSizes.length > 0 : Number(product?.price) > 0;
+    const purchasable = !outOfStock && (options.hasSizes ? options.availableSizes.length > 0 : Number(product?.price) > 0);
     const sizeLabel = options.availableSizes.find(item => item.id === size)?.label;
     const medical = /orienta[cç][aã]o m[eé]dica|prescri/i.test(product?.description || '');
 
@@ -115,29 +117,44 @@ export default function ProductPage() {
                     {purchasable && flavorItems.length > 0 && <OptionGroup legend={`${sizeItems.length ? '2' : '1'}. Sabor`} name="sabor" items={flavorItems} value={flavor} onChange={value => pick({ flavor: value })} missing={tried && missingFlavor} />}
 
                     <div className="purchase-buybox">
-                        <div className="purchase-buybox-price">
-                            <small>{price ? 'Preço por unidade' : purchasable ? 'Escolha as opções para ver o preço' : 'Preço'}</small>
-                            {rate > 0 && purchasable && <span className="purchase-price-old">{price ? money(price) : `A partir de ${money(lowest)}`}</span>}
-                            <strong>{priceLabel}</strong>
-                            {rate > 0 && purchasable && <span className="purchase-coupon-tag">−{percentLabel(rate)} com o cupom {coupon.code}</span>}
-                            {[sizeLabel, flavor && flavorName(catalog, flavor)].filter(Boolean).length > 0 && <span>{[sizeLabel, flavor && flavorName(catalog, flavor)].filter(Boolean).join(' · ')}</span>}
-                        </div>
-                        {purchasable && <div className="purchase-units">
-                            <span id="units-label">Unidades</span>
-                            <div className="purchase-quantity" role="group" aria-labelledby="units-label">
-                                <button type="button" disabled={units <= 1} onClick={() => setUnits(value => value - 1)} aria-label="Diminuir unidades"><Minus size={16} /></button>
-                                <output aria-live="polite">{units}</output>
-                                <button type="button" disabled={units >= 20} onClick={() => setUnits(value => value + 1)} aria-label="Aumentar unidades"><Plus size={16} /></button>
+                        {outOfStock ? <>
+                            <div className="purchase-out-of-stock" role="status">
+                                <span className="purchase-out-badge">Temporariamente inativo · Esgotado</span>
+                                <p>{outOfStockReason(product)}</p>
                             </div>
-                        </div>}
-                        {price && units > 1 && <p className="purchase-buybox-total">Total: <strong>{money(off(price) * units)}</strong></p>}
-                        {missingNow && <p className="purchase-option-error" role="alert">Escolha {[missingSize && 'a quantidade', missingFlavor && 'o sabor'].filter(Boolean).join(' e ')} para continuar.</p>}
-                        {product && purchasable && <ProductCoupon productId={product.id} />}
-                        <div className="purchase-product-actions">
-                            {purchasable ? <button className="purchase-primary" onClick={() => buy(true)}>Comprar <ArrowRight size={18} /></button> : <a className="purchase-primary" href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Olá! Gostaria de consultar o valor de ${product.name}.`)}`} target="_blank" rel="noreferrer">Consultar valor <MessageCircle size={18} /></a>}
-                            {purchasable && <button className="purchase-secondary" onClick={() => buy(false)}><ShoppingBag size={18} /> Adicionar ao carrinho e continuar comprando</button>}
-                        </div>
-                        {Number(config?.free_min) > 0 && purchasable && <p className="purchase-free-note">Frete grátis em compras a partir de {money(config.free_min)}.</p>}
+                            <div className="purchase-buybox-price">
+                                <small>Disponibilidade</small>
+                                <strong>Indisponível no momento</strong>
+                            </div>
+                            <div className="purchase-product-actions">
+                                <a className="purchase-primary" href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Olá! Gostaria de saber quando ${product.name} volta ao estoque.`)}`} target="_blank" rel="noreferrer">Avisar quando voltar <MessageCircle size={18} /></a>
+                                <Link className="purchase-secondary" to="/produtos">Ver produtos disponíveis <ArrowRight size={18} /></Link>
+                            </div>
+                        </> : <>
+                            <div className="purchase-buybox-price">
+                                <small>{price ? 'Preço por unidade' : purchasable ? 'Escolha as opções para ver o preço' : 'Preço'}</small>
+                                {rate > 0 && purchasable && <span className="purchase-price-old">{price ? money(price) : `A partir de ${money(lowest)}`}</span>}
+                                <strong>{priceLabel}</strong>
+                                {rate > 0 && purchasable && <span className="purchase-coupon-tag">−{percentLabel(rate)} com o cupom {coupon.code}</span>}
+                                {[sizeLabel, flavor && flavorName(catalog, flavor)].filter(Boolean).length > 0 && <span>{[sizeLabel, flavor && flavorName(catalog, flavor)].filter(Boolean).join(' · ')}</span>}
+                            </div>
+                            {purchasable && <div className="purchase-units">
+                                <span id="units-label">Unidades</span>
+                                <div className="purchase-quantity" role="group" aria-labelledby="units-label">
+                                    <button type="button" disabled={units <= 1} onClick={() => setUnits(value => value - 1)} aria-label="Diminuir unidades"><Minus size={16} /></button>
+                                    <output aria-live="polite">{units}</output>
+                                    <button type="button" disabled={units >= 20} onClick={() => setUnits(value => value + 1)} aria-label="Aumentar unidades"><Plus size={16} /></button>
+                                </div>
+                            </div>}
+                            {price && units > 1 && <p className="purchase-buybox-total">Total: <strong>{money(off(price) * units)}</strong></p>}
+                            {missingNow && <p className="purchase-option-error" role="alert">Escolha {[missingSize && 'a quantidade', missingFlavor && 'o sabor'].filter(Boolean).join(' e ')} para continuar.</p>}
+                            {product && purchasable && <ProductCoupon productId={product.id} />}
+                            <div className="purchase-product-actions">
+                                {purchasable ? <button className="purchase-primary" onClick={() => buy(true)}>Comprar <ArrowRight size={18} /></button> : <a className="purchase-primary" href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Olá! Gostaria de consultar o valor de ${product.name}.`)}`} target="_blank" rel="noreferrer">Consultar valor <MessageCircle size={18} /></a>}
+                                {purchasable && <button className="purchase-secondary" onClick={() => buy(false)}><ShoppingBag size={18} /> Adicionar ao carrinho e continuar comprando</button>}
+                            </div>
+                            {Number(config?.free_min) > 0 && purchasable && <p className="purchase-free-note">Frete grátis em compras a partir de {money(config.free_min)}.</p>}
+                        </>}
                     </div>
 
                     {purchasable && <ShippingEstimator subtotal={(price || lowest || 0) * units} />}

@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { supabase } from '../lib/supabaseClient';
 import { toast } from 'sonner';
 import { productOptions, variantKey } from '../utils/productOptions';
+import { isOutOfStock, outOfStockReason } from '../utils/productAvailability';
 import { CustomerCartStore, syncCustomerCart } from '../utils/cartPersistence';
 import { CouponProvider } from './CouponContext';
 import { syncAdminSessionWithAccount } from '../utils/security';
@@ -99,6 +100,9 @@ export const StoreProvider = ({ children }) => {
     // choice ={ size, sizeLabel, flavor, flavorLabel, price } quando o produto tem opções.
     const addItem = useCallback((product, choice = {}, units = 1) => {
         const amount = Math.max(1, Math.min(20, Number.isInteger(units) ? units : 1));
+        if (isOutOfStock(product)) {
+            toast.error(outOfStockReason(product)); return false;
+        }
         const options = productOptions(product);
         if ((options.hasSizes && !choice.size) || (options.hasFlavors && !choice.flavor)) {
             toast.error('Escolha a quantidade e o sabor antes de continuar.'); return false;

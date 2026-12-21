@@ -10,13 +10,14 @@ import { FreeShippingProgress, ShippingEstimator } from '../components/ShippingE
 import { useStore } from '../context/StoreContext';
 import { money } from '../utils/commerce';
 import { variantText } from '../utils/productOptions';
+import { isOutOfStock, outOfStockReason } from '../utils/productAvailability';
 import { WHATSAPP_URL, deliveryText, useShippingConfig, useShippingQuote } from '../utils/shipping';
 import '../styles/purchase.css';
 
 // Produtos que saíram do site depois de entrar no carrinho (o público só lê os ativos).
 // Se a consulta falhar, nada é bloqueado aqui: o checkout confere de novo no servidor.
 function useUnavailableProducts(cart) {
-    const [unavailable, setUnavailable] = useState([]);
+    const [status, setStatus] = useState({ unavailable: [], outOfStock: {} });
     const idsKey = [...new Set(cart.map(item => String(item.id)))].filter(id => /^\d+$/.test(id)).sort().join(',');
     useEffect(() => {
         if (!idsKey) return undefined;
@@ -24,23 +25,30 @@ function useUnavailableProducts(cart) {
         const ids = idsKey.split(',');
         (async () => {
             try {
-                const { data, error } = await supabase.from('produtos').select('id').in('id', ids);
+                const { data, error } = await supabase.from('produtos').select('id, name, options').in('id', ids);
                 if (!active || error || !Array.isArray(data)) return;
                 const available = new Set(data.map(row => String(row.id)));
-                setUnavailable(ids.filter(id => !available.has(id)));
+                const outOfStock = {};
+                for (const row of data) {
+                    if (isOutOfStock(row)) outOfStock[String(row.id)] = outOfStockReason(row);
+                }
+                setStatus({
+                    unavailable: ids.filter(id => !available.has(id) || Object.hasOwn(outOfStock, id)),
+                    outOfStock,
+                });
             } catch (error) {
                 console.error('Erro ao conferir o carrinho:', error);
             }
         })();
         return () => { active = false; };
     }, [idsKey]);
-    return unavailable;
+    return status;
 }
 
 export default function CartPage() {
     const { cart, subtotal, itemCount, updateQuantity, removeItem, zip, cartReady, cartSyncing, cartSyncError, syncCart, customer } = useStore();
     const { coupon } = useCoupon();
-    const unavailable = useUnavailableProducts(cart);
+    const { unavailable, outOfStock } = useUnavailableProducts(cart);
     const isUnavailable = item => unavailable.includes(String(item.id));
     const hasUnavailable = cart.some(isUnavailable);
     const config = useShippingConfig();
@@ -63,7 +71,7 @@ export default function CartPage() {
                         <div className="purchase-item-body"><Link to={`/produto/${item.id}`}><h2>{item.name}</h2></Link>{variantText(item) && <p className="purchase-variant">{variantText(item)}</p>}<p>{Number(item.price) > 0 ? `${money(item.price)} cada` : 'Preço não informado'}</p>
                             <div className="purchase-item-controls"><div className="purchase-quantity"><button disabled={item.quantity <= 1} onClick={() => updateQuantity(item.key, item.quantity - 1)} aria-label={`Diminuir unidades de ${item.name}`}><Minus size={16} /></button><output aria-label={`Unidades de ${item.name}`}>{item.quantity}</output><button disabled={item.quantity >= 20} onClick={() => updateQuantity(item.key, item.quantity + 1)} aria-label={`Aumentar unidades de ${item.name}`}><Plus size={16} /></button></div><button className="purchase-remove" onClick={() => removeItem(item.key)} aria-label={`Remover ${item.name}`}><Trash2 size={16} /><span>Remover</span></button></div>
                             {item.quantity >= 20 && <small>Limite de 20 unidades por produto.</small>}
-                            {isUnavailable(item) && <p className="purchase-error" role="status">Este produto não está mais disponível no site. Remova-o para continuar.</p>}
+                            {isUnavailable(item) && <p className="purchase-error" role="status">{outOfStock[String(item.id)] ? `${outOfStock[String(item.id)]} Remova-o para continuar.` : 'Este produto não está mais disponível no site. Remova-o para continuar.'}</p>}
                         </div><strong className="purchase-item-total">{Number(item.price) > 0 ? money(item.price * item.quantity) : '—'}</strong>
                     </article>)}
                 </div>

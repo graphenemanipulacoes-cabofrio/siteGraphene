@@ -3,9 +3,11 @@ import { CSS } from '@dnd-kit/utilities';
 import Button from './Button';
 import { Eye, EyeOff, GripVertical, Pencil, Trash2, Image as ImageIcon } from 'lucide-react';
 import { resolveProductImage } from '../utils/productImages';
+import { isOutOfStock } from '../utils/productAvailability';
 
 const SortableProductCard = ({ product, handleOpenModal, handleDelete, handleToggleActive }) => {
     const hidden = product.is_active === false;
+    const outOfStock = !hidden && isOutOfStock(product);
     const {
         attributes,
         listeners,
@@ -37,6 +39,7 @@ const SortableProductCard = ({ product, handleOpenModal, handleDelete, handleTog
                 </button>
 
                 {hidden && <span style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 2, padding: '6px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, color: '#ffffff', background: 'rgba(7,16,24,0.92)', border: '1px solid rgba(255,255,255,0.28)' }}>Fora do site</span>}
+                {outOfStock && <span style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 2, padding: '6px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, color: '#fde68a', background: 'rgba(7,16,24,0.92)', border: '1px solid rgba(253,230,138,0.4)' }}>Esgotado</span>}
 
                 {/* Image */}
                 <div style={{ height: '190px', background: '#ffffff', borderRadius: 'var(--radius-sm)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', pointerEvents: 'none', opacity: hidden ? 0.55 : 1 }}>

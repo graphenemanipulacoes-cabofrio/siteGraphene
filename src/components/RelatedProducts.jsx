@@ -5,6 +5,7 @@ import { money } from '../utils/commerce';
 import { productPhoto, restoreOriginalImage } from '../utils/productImages';
 import { productOptions } from '../utils/productOptions';
 import { goalOf } from '../utils/productGoals';
+import { isOutOfStock } from '../utils/productAvailability';
 
 // "Veja também": até 4 produtos, priorizando o mesmo objetivo e o que já está à venda.
 export default function RelatedProducts({ product }) {
@@ -20,7 +21,7 @@ export default function RelatedProducts({ product }) {
     if (!product || !all.length) return null;
     const goal = goalOf(product);
     const priced = item => Number(item.price) > 0;
-    const others = all.filter(item => String(item.id) !== String(product.id));
+    const others = all.filter(item => String(item.id) !== String(product.id) && !isOutOfStock(item));
     const sameGoal = others.filter(item => goalOf(item) === goal);
     // Mesmo objetivo com preço, depois outros com preço, depois do mesmo objetivo sem valor cadastrado.
     const picks = [...sameGoal.filter(priced), ...others.filter(item => priced(item) && goalOf(item) !== goal), ...sameGoal.filter(item => !priced(item))].slice(0, 4);

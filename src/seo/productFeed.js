@@ -1,6 +1,7 @@
 // Feed de produtos do Google Merchant Center e mapa do site dos produtos.
 // Recebem só o que o público pode ler: produto fora do site não chega aqui.
 import { goalLabel, goalOf } from '../utils/productGoals.js';
+import { isOutOfStock } from '../utils/productAvailability.js';
 import { SITE_URL } from './config.js';
 import { productImageUrl, productPrices, productUrl } from './staticHtml.js';
 
@@ -13,7 +14,7 @@ export function renderProductFeed(products) {
       <description>${xml(product.description || product.name)}</description>
       <link>${xml(productUrl(product))}</link>
       <g:image_link>${xml(productImageUrl(product))}</g:image_link>
-      <g:availability>in_stock</g:availability>
+      <g:availability>${isOutOfStock(product) ? 'out_of_stock' : 'in_stock'}</g:availability>
       <g:price>${Math.min(...productPrices(product)).toFixed(2)} BRL</g:price>
       <g:brand>Graphène</g:brand>
       <g:condition>new</g:condition>

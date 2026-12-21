@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { productPhoto, restoreOriginalImage } from '../utils/productImages';
 import { NATURAL_FLAVOR, flavorName, productOptions, requiresChoice, useFlavors, variantPrice } from '../utils/productOptions';
 import { GOALS, goalLabel, goalOf } from '../utils/productGoals';
+import { isOutOfStock, orderCatalogProducts, outOfStockReason } from '../utils/productAvailability';
 import { money } from '../utils/commerce';
 import { useCoupon } from '../context/CouponContext';
 import { couponRate, discountedPrice, percentLabel } from '../lib/couponsApi';
@@ -54,7 +55,7 @@ const ProductGrid = ({ searchTerm = '', featured = null, variant = 'home' }) => 
                     .order('created_at', { ascending: true });
 
                 if (error) throw error;
-                setProductsList((data || []).map((item, idx) => ({
+                setProductsList(orderCatalogProducts((data || []).map((item, idx) => ({
                     id: String(item.id || idx),
                     name: item.name,
                     description: item.description || '',
@@ -62,7 +63,7 @@ const ProductGrid = ({ searchTerm = '', featured = null, variant = 'home' }) => 
                     rawPrice: Number(item.price) || 0,
                     options: item.options || {},
                     image_url: productPhoto(item)
-                })));
+                }))));
                 setCatalogStatus('ready');
             } catch (err) {
                 console.error('Erro ao buscar produtos:', err);
@@ -94,6 +95,7 @@ const ProductGrid = ({ searchTerm = '', featured = null, variant = 'home' }) => 
     const term = searchTerm.trim().toLowerCase();
     const searching = term.length > 0;
     const visible = withGoal.filter(item => (goal === 'todos' || item.goal === goal)
+        && (page || searching || !isOutOfStock(item))
         && (!searching || item.name.toLowerCase().includes(term) || item.description.toLowerCase().includes(term)));
     const allProducts = goal === 'todos';
     const shownProducts = page || searching ? visible : visible.slice(0, HOME_LIMIT);
@@ -112,6 +114,7 @@ const ProductGrid = ({ searchTerm = '', featured = null, variant = 'home' }) => 
     const featuredProducts = page || searching ? [] : (featured?.ids || []).map(id => withGoal.find(item => item.id === String(id))).filter(Boolean);
 
     const card = item => {
+        const outOfStock = isOutOfStock(item);
         const selected = choiceOf(item);
         const withChoice = requiresChoice(item);
         const lowestPrice = selected.options.hasSizes
@@ -120,15 +123,16 @@ const ProductGrid = ({ searchTerm = '', featured = null, variant = 'home' }) => 
         const hasPrice = lowestPrice > 0;
         const fromLabel = hasPrice && withChoice && (selected.options.availableSizes.length > 1 || selected.options.flavorPrice > 0);
         const basePrice = selected.price || lowestPrice;
-        const rate = hasPrice ? couponRate(coupon, item.id) : 0;
-        return <article key={item.id} className="vt-card">
+        const rate = hasPrice && !outOfStock ? couponRate(coupon, item.id) : 0;
+        return <article key={item.id} className={`vt-card${outOfStock ? ' is-out-of-stock' : ''}`}>
             <Link to={`/produto/${item.id}`} state={{ product: item }} className="vt-card-photo" tabIndex={-1} aria-hidden="true">
+                {outOfStock && <span className="vt-badge-out">Esgotado</span>}
                 <img src={item.image_url} alt="" loading="lazy" onError={restoreOriginalImage} />
             </Link>
             <div className="vt-card-body">
                 <Link to={`/produto/${item.id}`} state={{ product: item }} className="vt-card-name"><h4>{item.name}</h4></Link>
                 {item.description && <p className="vt-card-desc">{item.description}</p>}
-                {withChoice && hasPrice && <div className="vt-chips">
+                {outOfStock ? <p className="vt-out-note">{outOfStockReason(item)}</p> : withChoice && hasPrice && <div className="vt-chips">
                     {selected.options.hasSizes && <div className="vt-chip-row" role="radiogroup" aria-label={`Quantidade de ${item.name}`}>
                         {selected.options.availableSizes.map(size => <button type="button" key={size.id} role="radio" aria-checked={selected.size === size.id} className={`vt-chip${selected.size === size.id ? ' is-on' : ''}`} onClick={() => choose(item.id, { size: size.id })}>{size.label}</button>)}
                     </div>}
@@ -139,13 +143,20 @@ const ProductGrid = ({ searchTerm = '', featured = null, variant = 'home' }) => 
                     </div>}
                 </div>}
                 <div className="vt-card-buy">
-                    <p className={`vt-price${hasPrice ? '' : ' vt-price-unset'}`}>
-                        {!selected.price && fromLabel && <small>A partir de</small>}
-                        {rate > 0 && <s className="vt-price-old"><span className="vt-sr-only">Sem o cupom: </span>{money(basePrice)}</s>}
-                        <strong>{hasPrice ? money(rate > 0 ? discountedPrice(basePrice, rate) : basePrice) : 'Consulte o valor'}</strong>
-                        {rate > 0 && <span className="vt-price-tag">−{percentLabel(rate)} com o cupom</span>}
-                    </p>
-                    <button type="button" className="vt-buy" onClick={() => openProduct(item)} aria-label={`${hasPrice ? 'Comprar' : 'Ver produto'} ${item.name}`}>{hasPrice && <ShoppingBag size={16} aria-hidden="true" />}<span>{hasPrice ? 'Comprar' : 'Ver produto'}</span></button>
+                    {outOfStock ? <>
+                        <p className="vt-price vt-price-unset">
+                            <strong>Temporariamente inativo</strong>
+                        </p>
+                        <button type="button" className="vt-buy" disabled aria-label={`${item.name} esgotado`}><span>Esgotado</span></button>
+                    </> : <>
+                        <p className={`vt-price${hasPrice ? '' : ' vt-price-unset'}`}>
+                            {!selected.price && fromLabel && <small>A partir de</small>}
+                            {rate > 0 && <s className="vt-price-old"><span className="vt-sr-only">Sem o cupom: </span>{money(basePrice)}</s>}
+                            <strong>{hasPrice ? money(rate > 0 ? discountedPrice(basePrice, rate) : basePrice) : 'Consulte o valor'}</strong>
+                            {rate > 0 && <span className="vt-price-tag">−{percentLabel(rate)} com o cupom</span>}
+                        </p>
+                        <button type="button" className="vt-buy" onClick={() => openProduct(item)} aria-label={`${hasPrice ? 'Comprar' : 'Ver produto'} ${item.name}`}>{hasPrice && <ShoppingBag size={16} aria-hidden="true" />}<span>{hasPrice ? 'Comprar' : 'Ver produto'}</span></button>
+                    </>}
                 </div>
             </div>
         </article>;

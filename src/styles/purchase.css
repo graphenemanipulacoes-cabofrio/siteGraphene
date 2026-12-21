@@ -127,6 +127,9 @@
 .purchase-units>span{font-size:.86rem;font-weight:700}
 .purchase-buybox-total{margin:0;font-size:.9rem!important;color:var(--purchase-ink)!important}
 .purchase-buybox .purchase-product-actions{margin:0}
+.purchase-out-of-stock{display:grid;gap:8px;padding:14px;border-radius:9px;background:#f2f5f6;border:1px solid #cfd9dc}
+.purchase-out-badge{justify-self:start;padding:4px 10px;border-radius:999px;background:#193743;color:#fff;font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.purchase-out-of-stock p{margin:0;color:var(--purchase-ink)!important;font-size:.88rem!important;font-weight:600;line-height:1.5}
 .purchase-free-note{margin:0;font-size:.8rem!important;color:var(--purchase-green)!important;font-weight:600}
 .purchase-trust{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:12px}
 .purchase-trust li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:.84rem;line-height:1.5;color:var(--purchase-muted)}
