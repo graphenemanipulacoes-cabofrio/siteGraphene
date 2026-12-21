@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { pageMetadata, privatePaths, productMetadata, SITE_URL } from '../src/seo/config.js';
 import { getBusinessStructuredData } from '../src/seo/businessSchema.js';
 import { pageBody, renderPage } from '../src/seo/staticHtml.js';
+import { renderLlmsTxt } from '../src/seo/llmsTxt.js';
 
 const dist = resolve('dist');
 const shell = readFileSync(resolve(dist, 'index.html'), 'utf8');
@@ -33,4 +34,7 @@ writeFileSync(resolve(dist, 'private.html'), renderPage(shell, {
 // Base da função api/produto.js, que preenche os dados de cada produto.
 writeFileSync(resolve(dist, 'product.html'), renderPage(shell, { ...productMetadata, body: pageBody('/produto') }));
 
-console.log(`Generated ${Object.keys(pageMetadata).length - 1} public SEO pages, ${privatePaths.length} private routes and a product shell.`);
+// Guia resumido para assistentes e agentes de IA (/llms.txt).
+writeFileSync(resolve(dist, 'llms.txt'), renderLlmsTxt(), 'utf8');
+
+console.log(`Generated ${Object.keys(pageMetadata).length - 1} public SEO pages, ${privatePaths.length} private routes, llms.txt and a product shell.`);

@@ -10,6 +10,12 @@
                 { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
                 { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' https://sdk.mercadopago.com https://http2.mlstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://ngphbcrdphluuphctvpr.supabase.co https://http2.mlstatic.com; connect-src 'self' https://ngphbcrdphluuphctvpr.supabase.co wss://ngphbcrdphluuphctvpr.supabase.co https://viacep.com.br https://api.mercadopago.com https://api-static.mercadopago.com https://secure-fields.mercadopago.com https://http2.mlstatic.com https://api.mercadolibre.com; frame-src https://www.google.com https://secure-fields.mercadopago.com https://api-static.mercadopago.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests" }
             ]
+        },
+        {
+            "source": "/(llms\\.txt|llms-full\\.txt)",
+            "headers": [
+                { "key": "Content-Type", "value": "text/plain; charset=utf-8" }
+            ]
         }
     ],
     "redirects": [
@@ -34,6 +40,7 @@
         { "source": "/dracarolinefrota", "destination": "/private.html" },
         { "source": "/feed.xml", "destination": "/api/feed" },
         { "source": "/sitemap-produtos.xml", "destination": "/api/sitemap-produtos" },
+        { "source": "/llms-full.txt", "destination": "/api/llms-full" },
         { "source": "/admin", "destination": "/private.html" },
         { "source": "/balcaographene", "destination": "/private.html" },
         { "source": "/colaboradores", "destination": "/private.html" },

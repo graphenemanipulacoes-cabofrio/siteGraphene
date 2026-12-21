@@ -4,6 +4,7 @@ import StoreLayout from '../components/StoreLayout';
 import { config, getWhatsAppUrl } from '../config';
 import { business } from '../data/business';
 import { CITY_PAGE_H1, CITY_PAGE_SECTIONS } from '../data/cityPage';
+import { PURCHASE_FAQS } from '../data/aiGuide';
 import { PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts';
 
 const institutionalLinks = [
@@ -149,6 +150,15 @@ export function PurchaseInfoPage() {
                 <section>
                     <h2>Cancelamento, troca e devolução</h2>
                     <p>Veja como solicitar na página de <Link to="/trocas">trocas e devoluções</Link>.</p>
+                </section>
+                <section>
+                    <h2>Perguntas frequentes</h2>
+                    {PURCHASE_FAQS.map(item => (
+                        <div key={item.question}>
+                            <h3>{item.question}</h3>
+                            <p>{item.answer}</p>
+                        </div>
+                    ))}
                 </section>
                 <section>
                     <h2>Precisa de ajuda com um pedido?</h2>

@@ -3,8 +3,9 @@
 import { business } from '../data/business.js';
 import { PRESCRIPTION_PAGES_ENABLED } from '../data/publicChannels.js';
 import { CITY_PAGE_PATH, CITY_PAGE_SECTIONS } from '../data/cityPage.js';
+import { PURCHASE_FAQS } from '../data/aiGuide.js';
 import { LEGAL_NOTICE, PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts.js';
-import { GOALS } from '../utils/productGoals.js';
+import { GOALS, goalLabel, goalOf } from '../utils/productGoals.js';
 import { lightImage, resolveProductImage } from '../utils/productImages.js';
 import { DEFAULT_IMAGE, SITE_URL, pageMetadata, productMetadata } from './config.js';
 
@@ -75,11 +76,12 @@ function identitySection() {
 
 const pageFrame = content => `<main class="pre"><p><a href="/"><strong>Graphène Manipulações</strong></a> · Cabo Frio, RJ</p>${content}${siteLinks}${identitySection()}</main>`;
 const purchaseSteps = `<section><h2>Como comprar</h2><ol>${PURCHASE_STEPS.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>`;
+const faqSection = `<section><h2>Perguntas frequentes</h2>${PURCHASE_FAQS.map(item => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('')}</section>`;
 
 const pageSections = {
-    '/': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li>${escapeHtml(goal.label)}</li>`).join('')}</ul><p><a href="/produtos">Ver todos os produtos</a></p></section>${purchaseSteps}${paymentAndDelivery}`,
+    '/': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li>${escapeHtml(goal.label)}</li>`).join('')}</ul><p><a href="/produtos">Ver todos os produtos</a></p></section>${purchaseSteps}${paymentAndDelivery}${faqSection}`,
     '/produtos': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li><a href="/produtos?categoria=${goal.id}">${escapeHtml(goal.label)}</a></li>`).join('')}</ul></section>${purchaseSteps}${paymentAndDelivery}`,
-    '/compras': () => `${purchaseSteps}${paymentAndDelivery}`,
+    '/compras': () => `${purchaseSteps}${paymentAndDelivery}${faqSection}`,
     [CITY_PAGE_PATH]: () => CITY_PAGE_SECTIONS.map(section => `<section>${section.title ? `<h2>${escapeHtml(section.title)}</h2>` : ''}<p>${escapeHtml(section.text)}</p></section>`).join('') + `<p><a href="${WHATSAPP}">Enviar receita pelo WhatsApp</a></p>`,
     '/trocas': () => `<section><h2>Como solicitar</h2>${RETURN_POLICY.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`,
 };
@@ -110,12 +112,29 @@ export const productUrl = product => `${SITE_URL}/produto/${encodeURIComponent(p
 
 function productStructuredData(product) {
     const prices = productPrices(product);
-    const offer = { url: productUrl(product), priceCurrency: 'BRL', availability: 'https://schema.org/InStock', seller: { '@type': 'Organization', name: business.name } };
+    const category = goalLabel(goalOf(product));
+    const offer = {
+        url: productUrl(product),
+        priceCurrency: 'BRL',
+        availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/NewCondition',
+        eligibleRegion: { '@type': 'Country', name: 'BR' },
+        seller: { '@type': 'Pharmacy', '@id': `${SITE_URL}/#pharmacy`, name: business.name },
+        hasMerchantReturnPolicy: {
+            '@type': 'MerchantReturnPolicy',
+            applicableCountry: 'BR',
+            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+            merchantReturnDays: 7,
+            url: `${SITE_URL}/trocas`,
+        },
+    };
     return {
         '@context': 'https://schema.org',
         '@type': 'Product',
+        sku: String(product.id),
         name: product.name,
         description: product.description || product.name,
+        ...(category ? { category } : {}),
         image: [productImageUrl(product)],
         url: productUrl(product),
         brand: { '@type': 'Brand', name: 'Graphène' },

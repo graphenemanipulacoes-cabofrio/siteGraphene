@@ -1,6 +1,52 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+Disallow: /balcaographene
+Disallow: /colaboradores
+Disallow: /farmaceutico
+Disallow: /login
+Disallow: /entrar
+Disallow: /minha-conta
+Disallow: /carrinho
+Disallow: /checkout
+Disallow: /pedido/retorno
+Disallow: /redefinir-senha
+Disallow: /parceiros/entrar
+Disallow: /parceiros/painel
+Disallow: /parceiros/cadastro
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+
+# Guia e catálogo legíveis por IAs:
+# https://www.graphenemanipulacoes.com.br/llms.txt
+# https://www.graphenemanipulacoes.com.br/llms-full.txt
 
 Sitemap: https://www.graphenemanipulacoes.com.br/sitemap.xml
 Sitemap: https://www.graphenemanipulacoes.com.br/sitemap-produtos.xml
