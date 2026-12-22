@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CircleDollarSign, Download, LoaderCircle, Mail, MessageCircle, Package, PhoneCall, RefreshCw, Repeat, Save, ShoppingCart, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Download, LoaderCircle, Mail, MessageCircle, PhoneCall, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabaseClient';
 import { getSession } from '../utils/security';
@@ -16,8 +16,8 @@ const awayLabel = days => days === null ? '' : days === 0 ? 'hoje' : days === 1 
 function ContactLinks({ customer }) {
     const whatsapp = customerWhatsAppUrl(customer);
     return <span className="cu-contact-actions">
-        {whatsapp && <a className="cu-link" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
-        {customer.email && customer.preference !== 'refused' && <a className="cu-link" href={`mailto:${customer.email}`}><Mail size={14} aria-hidden="true" /> E-mail</a>}
+        {whatsapp && <a className="gx-btn gx-btn-outline gx-btn-sm" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
+        {customer.email && customer.preference !== 'refused' && <a className="gx-btn gx-btn-outline gx-btn-sm" href={`mailto:${customer.email}`}><Mail size={14} aria-hidden="true" /> E-mail</a>}
     </span>;
 }
 
@@ -32,7 +32,7 @@ function ContactForm({ customer, busy, onSaveFollowup }) {
             <div><label htmlFor={id('next')}>Retornar em</label><input id={id('next')} type="date" disabled={preference === 'refused'} value={preference === 'refused' ? '' : nextContactOn} onChange={event => setNextContactOn(event.target.value)} /></div>
         </div>
         <p className="pr-note">Último contato registrado: {dayLabel(customer.lastContact)}.</p>
-        <div className="pr-form-actions"><button type="submit" disabled={busy === `followup-${customer.key}`}><Save size={15} aria-hidden="true" /> Salvar</button></div>
+        <div className="pr-form-actions"><button type="submit" className="gx-btn gx-btn-primary gx-btn-sm" disabled={busy === `followup-${customer.key}`}><Save size={15} aria-hidden="true" /> Salvar</button></div>
     </form>;
 }
 
@@ -51,8 +51,8 @@ function FollowUp({ customer, busy, onSaveFollowup, onAddNote, onDeleteNote }) {
             <label htmlFor={id('note')}>Nova anotação. Não escreva dados de saúde aqui.</label>
             <textarea id={id('note')} rows="2" maxLength="1000" value={note} onChange={event => setNote(event.target.value)} />
             <div className="pr-form-actions">
-                <button type="button" className="pr-button-subtle" disabled={note.trim().length < 2 || busy === `note-${customer.key}`} onClick={() => saveNote('note')}>Salvar anotação</button>
-                <button type="button" className="pr-button-subtle" disabled={note.trim().length < 2 || busy === `note-${customer.key}`} onClick={() => saveNote('contact')}><PhoneCall size={14} aria-hidden="true" /> Registrar contato</button>
+                <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" disabled={note.trim().length < 2 || busy === `note-${customer.key}`} onClick={() => saveNote('note')}>Salvar anotação</button>
+                <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" disabled={note.trim().length < 2 || busy === `note-${customer.key}`} onClick={() => saveNote('contact')}><PhoneCall size={14} aria-hidden="true" /> Registrar contato</button>
             </div>
             {customer.notes.length > 0 && <ul className="cu-notes">{customer.notes.map(item => <li key={item.id}>
                 <p>{item.note}</p>
@@ -79,7 +79,7 @@ function CustomerRow({ customer, open, onToggle, busy, onSaveFollowup, onAddNote
             <div className="pr-cell"><small>Total, sem frete</small><strong>{money(customer.sales)}</strong>{customer.cart && <small>{money(customer.cart.value)} no carrinho</small>}</div>
             <div className="pr-cell"><small>Última compra</small><strong>{dayLabel(customer.lastPurchase)}</strong><small>{awayLabel(customer.daysSinceLast)}</small></div>
             <div className="pr-cell"><small>Costuma comprar</small><strong>{customer.avgInterval ? `A cada ${customer.avgInterval} dias` : '—'}</strong><small>{customer.nextExpected ? `Próxima: ${dayLabel(customer.nextExpected)}` : customer.purchases === 1 ? 'Precisa de 2 compras' : ''}</small></div>
-            <button type="button" className="pr-button-subtle" aria-expanded={open} onClick={() => onToggle(customer.key)}>{open ? 'Fechar' : 'Detalhes'}</button>
+            <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" aria-expanded={open} onClick={() => onToggle(customer.key)}>{open ? 'Fechar' : 'Detalhes'}</button>
         </div>
         {customer.reasons.length > 0 && <p className="pr-suggestion"><AlertTriangle size={15} aria-hidden="true" /> {customer.reasons.map(reason => REASON_LABELS[reason] || reason).join(' · ')}</p>}
         {open && <div className="pr-details">
@@ -215,7 +215,7 @@ export default function AdminCustomers({ onUnauthorized, api }) {
     };
 
     if (loading && !report) return <div className="pr-loading"><LoaderCircle className="spin" aria-hidden="true" /> Carregando os clientes...</div>;
-    if (failed && !report) return <div className="pr-loading"><p>Não foi possível carregar agora.</p><button type="button" className="pr-button-subtle" onClick={load}>Tentar de novo</button></div>;
+    if (failed && !report) return <div className="pr-loading"><p>Não foi possível carregar agora.</p><button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={load}>Tentar de novo</button></div>;
     if (!report) return null;
     const { summary, segments, topProducts, cities } = report;
 
@@ -224,24 +224,24 @@ export default function AdminCustomers({ onUnauthorized, api }) {
             Dados reais de contas, pedidos pagos, carrinhos e orçamentos. Só administradores veem. Ficam de fora CPF, rua e número, dados de pagamento, receitas e observações de orçamento.
         </p>
 
-        <div className="pr-metrics">
-            <article><Users aria-hidden="true" /><div><span>Compraram pelo site</span><strong>{summary.buyers}</strong><span>de {plural(summary.people, 'pessoa', 'pessoas')} na lista</span></div></article>
-            <article><Repeat aria-hidden="true" /><div><span>Compraram de novo</span><strong>{summary.repeatRate === null ? '—' : `${summary.repeatRate}%`}</strong><span>{plural(summary.repeatBuyers, 'pessoa', 'pessoas')}</span></div></article>
-            <article><CircleDollarSign aria-hidden="true" /><div><span>Ticket médio, sem frete</span><strong>{money(summary.avgTicket)}</strong><span>{money(summary.avgPerBuyer)} por cliente</span></div></article>
-            <article><ShoppingCart aria-hidden="true" /><div><span>Carrinhos sem compra</span><strong>{summary.openCarts}</strong><span>{money(summary.openCartsValue)} em produtos</span></div></article>
+        <div className="gx-metrics">
+            <div><small>de {plural(summary.people, 'pessoa', 'pessoas')} na lista</small><strong>{summary.buyers}</strong><span>Compraram pelo site</span></div>
+            <div><small>{plural(summary.repeatBuyers, 'pessoa', 'pessoas')}</small><strong>{summary.repeatRate === null ? '—' : `${summary.repeatRate}%`}</strong><span>Compraram de novo</span></div>
+            <div><small>{money(summary.avgPerBuyer)} por cliente</small><strong>{money(summary.avgTicket)}</strong><span>Ticket médio, sem frete</span></div>
+            <div><small>{money(summary.openCartsValue)} em produtos</small><strong>{summary.openCarts}</strong><span>Carrinhos sem compra</span></div>
         </div>
 
         {toContact.length > 0 && <section className="pr-alerts" aria-label="Pessoas para contatar">
-            <h3><PhoneCall size={17} aria-hidden="true" /> Contatar agora ({toContact.length})</h3>
+            <h3>Contatar agora ({toContact.length})</h3>
             <ul className="cu-contact-list">{toContact.slice(0, 8).map(customer => <li key={customer.key}>
                 <span><strong>{customer.name}</strong>: {customer.reasons.map(reason => REASON_LABELS[reason] || reason).join(' · ')}</span>
-                <span className="cu-contact-actions"><ContactLinks customer={customer} /><button type="button" className="pr-button-subtle" onClick={() => openCustomer(customer.key)}>Ver</button></span>
+                <span className="cu-contact-actions"><ContactLinks customer={customer} /><button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={() => openCustomer(customer.key)}>Ver</button></span>
             </li>)}</ul>
             {toContact.length > 8 && <p className="pr-note" style={{ marginTop: 8 }}>Mais {toContact.length - 8}: use o filtro "Contatar agora".</p>}
         </section>}
 
         {(topProducts.length > 0 || cities.length > 0) && <div className="cu-side">
-            <section className="pr-card"><div className="pr-card-title"><div><h3>Produtos mais comprados</h3><p>Pessoas diferentes que compraram cada um.</p></div><Package aria-hidden="true" /></div>
+            <section className="pr-card"><div className="pr-card-title"><div><h3>Produtos mais comprados</h3><p>Pessoas diferentes que compraram cada um.</p></div></div>
                 {topProducts.length ? <ul className="cu-rank">{topProducts.map(product => <li key={product.name}><span>{product.name}{product.repeatCustomers ? ` (${plural(product.repeatCustomers, 'comprou', 'compraram')} de novo)` : ''}</span><b>{plural(product.customers, 'pessoa', 'pessoas')}</b></li>)}</ul> : <p className="pr-empty">Nenhuma compra ainda.</p>}
             </section>
             <section className="pr-card"><div className="pr-card-title"><div><h3>Cidades</h3><p>Onde estão as pessoas que compraram.</p></div></div>
@@ -267,11 +267,11 @@ export default function AdminCustomers({ onUnauthorized, api }) {
                     <option value="away">Mais tempo sem comprar</option>
                     <option value="name">Nome</option>
                 </select></div>
-                <button type="button" className="pr-button-subtle" onClick={exportCsv} title="A planilha não traz produtos nem anotações, nem quem não quer contato"><Download size={15} aria-hidden="true" /> Planilha</button>
-                <button type="button" className="pr-button-subtle" onClick={load} disabled={loading}><RefreshCw size={15} aria-hidden="true" /> Atualizar</button>
+                <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={exportCsv} title="A planilha não traz produtos nem anotações, nem quem não quer contato"><Download size={15} aria-hidden="true" /> Planilha</button>
+                <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={load} disabled={loading}><RefreshCw size={15} aria-hidden="true" /> Atualizar</button>
             </div>
             {shown.length ? <div className="pr-list">{shown.slice(0, limit).map(customer => <CustomerRow key={customer.key} customer={customer} open={openKey === customer.key} onToggle={key => setOpenKey(current => current === key ? null : key)} busy={busy} onSaveFollowup={saveFollowup} onAddNote={addNote} onDeleteNote={deleteNote} />)}</div> : <p className="pr-empty">Nenhuma pessoa neste filtro.</p>}
-            {shown.length > limit && <button type="button" className="pr-button-subtle cu-more" onClick={() => setLimit(current => current + pageSize)}>Mostrar mais ({shown.length - limit})</button>}
+            {shown.length > limit && <button type="button" className="gx-btn gx-btn-outline gx-btn-sm cu-more" onClick={() => setLimit(current => current + pageSize)}>Mostrar mais ({shown.length - limit})</button>}
         </section>
     </section>;
 }

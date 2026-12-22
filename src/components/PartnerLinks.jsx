@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Copy, Link2, LoaderCircle } from 'lucide-react';
+import { Copy, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabaseClient';
 import { fetchShowcase, saveShowcase } from '../lib/showcaseApi';
@@ -72,13 +72,10 @@ export default function PartnerLinks({ code, partnerId, adminView = false, avata
     };
 
     return <section className="partner-links" aria-labelledby={`${id}-title`}>
-        <div className="section-title-wrap">
-            <Link2 size={18} color="#69e2f5" aria-hidden="true" />
-            <div>
-                <h3 id={`${id}-title`}>Links para divulgar</h3>
-                <p>Quem entra por eles já chega com o cupom {code} aplicado.</p>
-            </div>
-        </div>
+        <header className="portal-head">
+            <h2 id={`${id}-title`}>Links para divulgar</h2>
+            <p>Quem entra por eles já chega com o cupom {code} aplicado.</p>
+        </header>
 
         <PartnerAvatarEditor key={avatarPath || 'sem-foto'} initialUrl={avatarUrl(avatarPath)} name={partnerName} readOnly={adminView} />
 

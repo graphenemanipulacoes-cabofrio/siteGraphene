@@ -1,27 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { 
-  Calendar, 
-  CheckCircle2, 
-  Clock, 
-  ExternalLink, 
-  Gift, 
-  LoaderCircle, 
-  MinusCircle, 
-  PlusCircle, 
-  Receipt, 
-  ShieldCheck, 
-  TicketPercent, 
-  Trash2, 
-  UsersRound, 
-  WalletCards, 
-  XCircle 
-} from 'lucide-react';
+import { ExternalLink, LoaderCircle, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { getSession } from '../utils/security';
 import { toast } from 'sonner';
+import Button from './staff/StaffButton';
+import '../styles/admin-partners.css';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const label = { pending: 'Em análise', approved: 'Ativo', rejected: 'Não aprovado', suspended: 'Suspenso' };
+const statusTone = { pending: 'is-warn', approved: 'is-ok', rejected: 'is-bad', suspended: 'is-bad' };
 
 // Formatação natural BRL: digita "1200" -> formata "1.200". Ao sair do campo ou enviar, completa para "1.200,00".
 const formatBRL = (value) => {
@@ -259,53 +246,26 @@ const AdminPartners = ({ onUnauthorized }) => {
 
   const pending = partners.filter(item => item.status === 'pending').length;
 
-  if (loading) return <div className="partner-admin-loading"><LoaderCircle className="spin"/> Carregando parceiros...</div>;
+  if (loading) return <div className="gx-loading"><LoaderCircle className="spin" size={20} aria-hidden="true" /> Carregando parceiros…</div>;
 
   return (
     <section className="partner-admin">
-      <div className="partner-admin-top">
-        <div>
-          <span>PROGRAMA DE PARCEIROS & INFLUENCERS</span>
-          <h2>Solicitações, Cupons & Créditos</h2>
-          <p>Aprove parceiros, ative cupons e controle cotas de crédito de produtos na loja física.</p>
-        </div>
-        <a href="/parceiros/cadastro" target="_blank" rel="noreferrer">
-          <ExternalLink size={15}/> Abrir cadastro público
-        </a>
+      <div className="gx-metrics">
+        <div><strong>{pending}</strong><span>Esperando aprovação</span></div>
+        <div><strong>{partners.filter(item => item.status === 'approved').length}</strong><span>Parceiros ativos</span></div>
+        <div><strong>{partners.filter(item => item.coupon_id).length}</strong><span>Cupons ativos</span></div>
       </div>
 
-      <div className="partner-admin-stats">
-        <article>
-          <UsersRound/>
+      <section className="partner-admin-block">
+        <div className="partner-admin-head">
           <div>
-            <small>Solicitações pendentes</small>
-            <strong>{pending}</strong>
+            <h2>Cadastros</h2>
+            <p>{partners.length} {partners.length === 1 ? 'pessoa cadastrada' : 'pessoas cadastradas'}</p>
           </div>
-        </article>
-        <article>
-          <CheckCircle2/>
-          <div>
-            <small>Parceiros ativos</small>
-            <strong>{partners.filter(item => item.status === 'approved').length}</strong>
+          <div className="partner-admin-tools">
+            <a className="gx-btn gx-btn-outline gx-btn-sm" href="/parceiros/cadastro" target="_blank" rel="noreferrer">Ver cadastro público <ExternalLink size={14} aria-hidden="true" /></a>
+            <Button size="sm" variant="outline" onClick={load}>Atualizar</Button>
           </div>
-        </article>
-        <article>
-          <TicketPercent/>
-          <div>
-            <small>Cupons ativos</small>
-            <strong>{partners.filter(item => item.coupon_id).length}</strong>
-          </div>
-        </article>
-      </div>
-
-      {/* Main Partners Card */}
-      <section className="partner-admin-card">
-        <div className="partner-admin-card-title">
-          <div>
-            <h3>Cadastros & Influencers</h3>
-            <p>{partners.length} parceiros registrados</p>
-          </div>
-          <button onClick={load}>Atualizar</button>
         </div>
 
         {partners.length ? (
@@ -315,465 +275,256 @@ const AdminPartners = ({ onUnauthorized }) => {
                 <div className="partner-admin-person">
                   <strong>{partner.full_name}</strong>
                   <small>{partner.email} · {partner.phone}</small>
-                  <small>Solicitado em {new Date(partner.created_at).toLocaleDateString('pt-BR')}</small>
+                  <small>Pediu em {new Date(partner.created_at).toLocaleDateString('pt-BR')}</small>
                 </div>
 
                 <div className="partner-admin-code">
-                  {partner.referral_code ? (
-                    <>
-                      <small>CUPOM</small>
-                      <strong>{partner.referral_code}</strong>
-                    </>
-                  ) : (
-                    <small>{partner.requested_coupon_code ? `Solicitou: ${partner.requested_coupon_code}` : 'Sem cupom'}</small>
-                  )}
+                  <small>{!partner.referral_code && partner.requested_coupon_code ? 'Cupom pedido' : 'Cupom'}</small>
+                  <strong className={partner.referral_code ? 'gx-mono' : 'gx-mono is-dim'}>{partner.referral_code || partner.requested_coupon_code || 'sem cupom'}</strong>
                 </div>
 
-                <div className="partner-admin-credit-badge">
-                  <small>SALDO PRODUTOS</small>
-                  <strong className={partner.product_credit_balance > 0 ? 'text-emerald' : 'text-dim'}>
-                    {money(partner.product_credit_balance)}
-                  </strong>
+                <div className="partner-admin-code">
+                  <small>Vale em produtos</small>
+                  <strong className={partner.product_credit_balance > 0 ? 'gx-ok' : 'is-dim'}>{money(partner.product_credit_balance)}</strong>
                 </div>
 
-                <span className={`partner-admin-status ${partner.status}`}>
-                  {label[partner.status] || partner.status}
-                </span>
+                <span className={`gx-tag ${statusTone[partner.status] || ''}`}>{label[partner.status] || partner.status}</span>
 
                 <div className="partner-admin-actions">
                   {partner.status === 'pending' || partner.status === 'rejected' ? (
                     <>
-                      <button onClick={() => openPartnerDetails(partner, 'approval')} title="Aprovar e ativar">
-                        <CheckCircle2 size={15}/> Aprovar
-                      </button>
-                      <button className="subtle danger" onClick={() => reject(partner)} disabled={busy === partner.id} title="Recusar">
-                        <XCircle size={15}/> Recusar
-                      </button>
+                      <Button size="sm" variant="primary" onClick={() => openPartnerDetails(partner, 'approval')}>Aprovar</Button>
+                      <Button size="sm" variant="danger" onClick={() => reject(partner)} disabled={busy === partner.id}>Recusar</Button>
                     </>
                   ) : (
-                    <button className="subtle btn-manage-credit" onClick={() => openPartnerDetails(partner, 'credit')} title="Gerenciar crédito e dados">
-                      <Gift size={14} color="#38bdf8"/>
-                      <span>Créditos & Dados</span>
-                    </button>
+                    <Button size="sm" variant="outline" onClick={() => openPartnerDetails(partner, 'credit')}>Vale e dados</Button>
                   )}
                 </div>
               </article>
             ))}
           </div>
         ) : (
-          <div className="partner-admin-empty">Nenhuma solicitação de parceria recebida ainda.</div>
+          <p className="gx-empty">Nenhum pedido de parceria recebido ainda.</p>
         )}
       </section>
 
-      {/* Modal de Gestão Completa do Parceiro (Dados, Aprovação e Crédito de Produtos) */}
+      {/* Janela do parceiro: aprovação, vale em produtos e dados */}
       {selected && (
         <div className="partner-admin-modal-backdrop" onClick={() => setSelected(null)}>
-          <section className="partner-admin-modal" onClick={e => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setSelected(null)}>×</button>
+          <section className="partner-admin-modal" role="dialog" aria-modal="true" aria-labelledby="partner-modal-title" onClick={e => e.stopPropagation()}>
+            <header className="partner-modal-head">
+              <div>
+                <h2 id="partner-modal-title">{selected.full_name}</h2>
+                <p>{selected.email} · {selected.phone}</p>
+              </div>
+              <span className={`gx-tag ${statusTone[selected.status] || ''}`}>{label[selected.status] || selected.status}</span>
+              <Button type="button" variant="ghost" className="gx-btn-icon" onClick={() => setSelected(null)} aria-label="Fechar"><X size={22} aria-hidden="true" /></Button>
+            </header>
 
-            <div className="modal-partner-header">
-              <span className="modal-tag">{selected.status === 'approved' ? 'PARCEIRO ATIVO' : 'SOLICITAÇÃO DE PARCERIA'}</span>
-              <h2>{selected.full_name}</h2>
-              <p>{selected.email} · {selected.phone}</p>
-            </div>
-
-            {/* Modal Tabs */}
-            <div className="modal-tabs">
+            <div className="gx-tabs">
               {selected.status === 'approved' && (
-                <button 
-                  className={`modal-tab-btn ${selectedTab === 'credit' ? 'active' : ''}`}
-                  onClick={() => setSelectedTab('credit')}
-                >
-                  <Gift size={15}/> Crédito em Produtos
-                </button>
+                <button type="button" className={selectedTab === 'credit' ? 'active' : ''} onClick={() => setSelectedTab('credit')}>Vale em produtos</button>
               )}
               {selected.status !== 'approved' && (
-                <button 
-                  className={`modal-tab-btn ${selectedTab === 'approval' ? 'active' : ''}`}
-                  onClick={() => setSelectedTab('approval')}
-                >
-                  <ShieldCheck size={15}/> Aprovação de Cadastro
-                </button>
+                <button type="button" className={selectedTab === 'approval' ? 'active' : ''} onClick={() => setSelectedTab('approval')}>Aprovação</button>
               )}
-              <button 
-                className={`modal-tab-btn ${selectedTab === 'data' ? 'active' : ''}`}
-                onClick={() => setSelectedTab('data')}
-              >
-                <UsersRound size={15}/> Dados do Cadastro
-              </button>
+              <button type="button" className={selectedTab === 'data' ? 'active' : ''} onClick={() => setSelectedTab('data')}>Dados do cadastro</button>
             </div>
 
-            {/* TAB: Crédito em Produtos (Loja Física) */}
+            {/* Vale em produtos (loja física) */}
             {selectedTab === 'credit' && selected.status === 'approved' && (
-              <div className="modal-credit-panel">
-                {/* Credit Summary Cards */}
-                <div className="credit-summary-cards">
-                  <div className="credit-stat-box main-stat">
-                    <small>SALDO ATUAL DISPONÍVEL</small>
-                    <strong>{money(creditsData.balance)}</strong>
-                    <span>Para uso em produtos na loja</span>
-                  </div>
-                  <div className="credit-stat-box">
-                    <small>TOTAL CONCEDIDO</small>
-                    <strong style={{ color: '#38bdf8' }}>{money(creditsData.granted)}</strong>
-                    <span>Cotas / Recargas</span>
-                  </div>
-                  <div className="credit-stat-box">
-                    <small>TOTAL CONSUMIDO</small>
-                    <strong style={{ color: '#fb7185' }}>{money(creditsData.used)}</strong>
-                    <span>Resgates na loja física</span>
-                  </div>
+              <div className="partner-credit">
+                <div className="gx-metrics">
+                  <div><strong className="gx-ok">{money(creditsData.balance)}</strong><span>Saldo para usar na loja</span></div>
+                  <div><strong>{money(creditsData.granted)}</strong><span>Total recebido</span></div>
+                  <div><strong>{money(creditsData.used)}</strong><span>Total gasto</span></div>
                 </div>
 
-                {/* Grid com Formulário de Concessão e Formulário de Consumo */}
-                <div className="credit-actions-grid">
-                  {/* Formulário 1: Conceder Crédito */}
-                  <form onSubmit={handleAddCredit} className="credit-form-card grant-form">
-                    <div className="form-head">
-                      <PlusCircle size={16} color="var(--brand-green)"/>
-                      <strong>Adicionar Cota de Crédito (R$)</strong>
-                    </div>
-                    <label>
-                      Valor do crédito (R$) *
-                      <div className="currency-input-wrapper">
-                        <span className="currency-symbol">R$</span>
-                        <input 
-                          type="text" 
-                          inputMode="decimal"
-                          placeholder="0,00" 
-                          value={creditGrantForm.amount} 
-                          onChange={e => setCreditGrantForm({ ...creditGrantForm, amount: formatBRL(e.target.value) })}
-                          onBlur={() => setCreditGrantForm({ ...creditGrantForm, amount: finishBRL(creditGrantForm.amount) })}
-                          required 
-                        />
-                      </div>
+                <div className="partner-credit-forms">
+                  <form onSubmit={handleAddCredit}>
+                    <h3>Dar vale</h3>
+                    <label className="gx-field"><span>Valor (R$)</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        value={creditGrantForm.amount}
+                        onChange={e => setCreditGrantForm({ ...creditGrantForm, amount: formatBRL(e.target.value) })}
+                        onBlur={() => setCreditGrantForm({ ...creditGrantForm, amount: finishBRL(creditGrantForm.amount) })}
+                        required
+                      />
                     </label>
-                    <label>
-                      Descrição / Referência interna
-                      <input 
-                        type="text" 
-                        placeholder="Ex.: Crédito mensal de produtos - Setembro" 
-                        value={creditGrantForm.description} 
+                    <label className="gx-field"><span>Descrição (opcional)</span>
+                      <input
+                        type="text"
+                        placeholder="Ex.: Vale mensal de setembro"
+                        value={creditGrantForm.description}
                         onChange={e => setCreditGrantForm({ ...creditGrantForm, description: e.target.value })}
                       />
                     </label>
-                    <button type="submit" className="btn-grant" disabled={busy === 'grant_credit'}>
-                      {busy === 'grant_credit' ? <LoaderCircle className="spin"/> : <PlusCircle size={15}/>}
-                      <span>Conceder Crédito</span>
-                    </button>
+                    <Button type="submit" variant="primary" disabled={busy === 'grant_credit'}>
+                      {busy === 'grant_credit' && <LoaderCircle className="spin" size={16} aria-hidden="true" />} Dar vale
+                    </Button>
                   </form>
 
-                  {/* Formulário 2: Registrar Consumo na Loja Física */}
-                  <form onSubmit={handleRecordUsage} className="credit-form-card usage-form">
-                    <div className="form-head">
-                      <MinusCircle size={16} color="#fb7185"/>
-                      <strong>Registrar Gasto na Loja Física</strong>
-                    </div>
-                    <div className="form-row-2">
-                      <label>
-                        Valor gasto (R$) *
-                        <div className="currency-input-wrapper">
-                          <span className="currency-symbol">R$</span>
-                          <input 
-                            type="text" 
-                            inputMode="decimal"
-                            placeholder="0,00" 
-                            value={creditUsageForm.amount} 
-                            onChange={e => setCreditUsageForm({ ...creditUsageForm, amount: formatBRL(e.target.value) })}
-                            onBlur={() => setCreditUsageForm({ ...creditUsageForm, amount: finishBRL(creditUsageForm.amount) })}
-                            required 
-                          />
-                        </div>
+                  <form onSubmit={handleRecordUsage}>
+                    <h3>Registrar gasto na loja</h3>
+                    <div className="partner-credit-pair">
+                      <label className="gx-field"><span>Valor gasto (R$)</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0,00"
+                          value={creditUsageForm.amount}
+                          onChange={e => setCreditUsageForm({ ...creditUsageForm, amount: formatBRL(e.target.value) })}
+                          onBlur={() => setCreditUsageForm({ ...creditUsageForm, amount: finishBRL(creditUsageForm.amount) })}
+                          required
+                        />
                       </label>
-                      <label>
-                        Data do pedido / gasto
-                        <input 
-                          type="date" 
-                          value={creditUsageForm.spentAt} 
+                      <label className="gx-field"><span>Data do gasto</span>
+                        <input
+                          type="date"
+                          value={creditUsageForm.spentAt}
                           onChange={e => setCreditUsageForm({ ...creditUsageForm, spentAt: e.target.value })}
-                          required 
+                          required
                         />
                       </label>
                     </div>
-                    <label>
-                      O que ela gastou / Produtos *
-                      <input 
-                        type="text" 
-                        placeholder="Ex.: 2x Whey Isolado Chocolate + Creatina 200g" 
-                        value={creditUsageForm.description} 
+                    <label className="gx-field"><span>Produtos levados</span>
+                      <input
+                        type="text"
+                        placeholder="Ex.: 2 potes de Whey e 1 Creatina 200g"
+                        value={creditUsageForm.description}
                         onChange={e => setCreditUsageForm({ ...creditUsageForm, description: e.target.value })}
-                        required 
+                        required
                       />
                     </label>
-                    <label>
-                      Nº da Nota Fiscal ou Pedido (opcional)
-                      <input 
-                        type="text" 
-                        placeholder="Ex.: NFC-e 4812 / Pedido 104" 
-                        value={creditUsageForm.invoiceRef} 
+                    <label className="gx-field"><span>Nota fiscal ou pedido (opcional)</span>
+                      <input
+                        type="text"
+                        placeholder="Ex.: NFC-e 4812"
+                        value={creditUsageForm.invoiceRef}
                         onChange={e => setCreditUsageForm({ ...creditUsageForm, invoiceRef: e.target.value })}
                       />
                     </label>
-                    <button type="submit" className="btn-usage" disabled={busy === 'record_usage'}>
-                      {busy === 'record_usage' ? <LoaderCircle className="spin"/> : <MinusCircle size={15}/>}
-                      <span>Registrar e Descontar do Saldo</span>
-                    </button>
+                    <Button type="submit" variant="outline" disabled={busy === 'record_usage'}>
+                      {busy === 'record_usage' && <LoaderCircle className="spin" size={16} aria-hidden="true" />} Descontar do saldo
+                    </Button>
                   </form>
                 </div>
 
-                {/* Histórico / Extrato de Movimentações */}
-                <div className="credit-history-card">
-                  <div className="history-head">
-                    <Receipt size={16} color="var(--brand-blue)"/>
-                    <strong>Extrato de Créditos e Resgates</strong>
-                    <small>Atualizado em tempo real no painel do parceiro</small>
+                <div className="partner-credit-log">
+                  <div className="gx-panel-head">
+                    <h2>Extrato do vale</h2>
+                    <span>O parceiro vê a mesma lista no painel dele</span>
                   </div>
 
                   {loadingCredits ? (
-                    <div className="credit-history-loading"><LoaderCircle className="spin"/> Carregando extrato...</div>
+                    <div className="gx-loading"><LoaderCircle className="spin" size={18} aria-hidden="true" /> Carregando extrato…</div>
                   ) : creditsData.movements.length ? (
-                    <div className="credit-movements-list">
+                    <ul className="gx-rows">
                       {creditsData.movements.map(item => (
-                        <div key={item.id} className={`movement-row ${item.type}`}>
-                          <div className="movement-left">
-                            <span className="movement-date">
-                              <Calendar size={12}/> {new Date(item.spent_at || item.created_at).toLocaleDateString('pt-BR')}
-                            </span>
-                            <strong className="movement-desc">{item.description}</strong>
-                            {item.invoice_ref && (
-                              <small className="movement-invoice">Ref / Nota: {item.invoice_ref}</small>
-                            )}
+                        <li key={item.id}>
+                          <div>
+                            <strong>{item.description}</strong>
+                            <small>
+                              {new Date(item.spent_at || item.created_at).toLocaleDateString('pt-BR')} · {item.type === 'usage' ? 'Gasto na loja' : 'Vale recebido'}
+                              {item.invoice_ref && <> · Nota ou pedido: {item.invoice_ref}</>}
+                            </small>
                           </div>
-                          <div className="movement-right">
-                            <strong className={`movement-amount ${item.type}`}>
-                              {item.type === 'usage' ? `- ${money(item.amount)}` : `+ ${money(item.amount)}`}
-                            </strong>
-                            <span className="movement-type-label">
-                              {item.type === 'usage' ? 'Gasto Loja Física' : 'Crédito Concedido'}
-                            </span>
-                            <button 
-                              type="button" 
-                              className="btn-del-movement" 
-                              onClick={() => handleDeleteCreditEntry(item.id)}
-                              disabled={busy === `delete-${item.id}`}
-                              title="Excluir lançamento"
-                            >
-                              <Trash2 size={13}/>
-                            </button>
-                          </div>
-                        </div>
+                          <strong className={item.type === 'usage' ? 'gx-num' : 'gx-num gx-ok'}>
+                            {item.type === 'usage' ? `- ${money(item.amount)}` : `+ ${money(item.amount)}`}
+                          </strong>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="gx-btn-icon"
+                            onClick={() => handleDeleteCreditEntry(item.id)}
+                            disabled={busy === `delete-${item.id}`}
+                            title="Excluir lançamento"
+                            aria-label={`Excluir lançamento: ${item.description}`}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </Button>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   ) : (
-                    <div className="credit-empty">Nenhum crédito ou consumo de produtos lançado ainda.</div>
+                    <p className="gx-empty">Nenhum vale ou gasto lançado ainda.</p>
                   )}
                 </div>
               </div>
             )}
 
-            {/* TAB: Aprovação de Parceiro */}
+            {/* Aprovação */}
             {selectedTab === 'approval' && selected.status !== 'approved' && (
               <form onSubmit={approve} className="partner-approval-form">
-                <label>
-                  Cupom oficial do parceiro *
-                  <input 
-                    value={approval.referralCode} 
-                    onChange={e => setApproval({ ...approval, referralCode: e.target.value.toUpperCase() })} 
-                    placeholder="Ex.: SEUNOME10" 
-                    maxLength="40" 
-                    required 
+                <label className="gx-field"><span>Cupom oficial do parceiro</span>
+                  <input
+                    className="gx-mono"
+                    value={approval.referralCode}
+                    onChange={e => setApproval({ ...approval, referralCode: e.target.value.toUpperCase() })}
+                    placeholder="Ex.: SEUNOME10"
+                    maxLength="40"
+                    required
                   />
                 </label>
-                <div>
-                  <label>
-                    Comissão em dinheiro (%) *
-                    <input 
-                      type="number" 
-                      min="0" 
-                      max="100" 
-                      step="0.01" 
-                      value={approval.commissionValue} 
-                      onChange={e => setApproval({ ...approval, commissionValue: e.target.value })} 
-                      required 
+                <div className="partner-credit-pair">
+                  <label className="gx-field"><span>Comissão em dinheiro (%)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={approval.commissionValue}
+                      onChange={e => setApproval({ ...approval, commissionValue: e.target.value })}
+                      required
                     />
                   </label>
-                  <label>
-                    Desconto para o cliente (%) *
-                    <input 
-                      type="number" 
-                      min="0.01" 
-                      max="100" 
-                      step="0.01" 
-                      value={approval.discountValue} 
-                      onChange={e => setApproval({ ...approval, discountValue: e.target.value })} 
-                      required 
+                  <label className="gx-field"><span>Desconto para o cliente (%)</span>
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="100"
+                      step="0.01"
+                      value={approval.discountValue}
+                      onChange={e => setApproval({ ...approval, discountValue: e.target.value })}
+                      required
                     />
                   </label>
                 </div>
-                <label>
-                  Prazo de segurança contra estornos (dias) *
-                  <input 
-                    type="number" 
-                    min="0" 
-                    max="180" 
-                    value={approval.holdDays} 
-                    onChange={e => setApproval({ ...approval, holdDays: e.target.value })} 
-                    required 
+                <label className="gx-field"><span>Espera antes de pagar a comissão, para o caso de estorno (dias)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="180"
+                    value={approval.holdDays}
+                    onChange={e => setApproval({ ...approval, holdDays: e.target.value })}
+                    required
                   />
                 </label>
-                <button disabled={busy === 'approve'} className="btn-approve-submit">
-                  {busy === 'approve' ? <LoaderCircle className="spin"/> : <ShieldCheck size={17}/>}
-                  <span>Aprovar e Liberar Acesso ao Painel</span>
-                </button>
+                <Button type="submit" variant="primary" size="lg" disabled={busy === 'approve'}>
+                  {busy === 'approve' && <LoaderCircle className="spin" size={17} aria-hidden="true" />} Aprovar e liberar o painel
+                </Button>
               </form>
             )}
 
-            {/* TAB: Dados do Cadastro */}
+            {/* Dados do cadastro */}
             {selectedTab === 'data' && (
-              <div className="partner-admin-data">
-                <div><small>CPF / CNPJ</small><strong>{selected.document || '—'}</strong></div>
-                <div><small>Chave Pix p/ Repasses</small><strong>{selected.pix_key || '—'}</strong></div>
-                <div><small>Canal / Redes Sociais</small><strong>{selected.channel || '—'}</strong></div>
-                <div><small>Cupom Ativo</small><strong>{selected.referral_code || selected.requested_coupon_code || '—'}</strong></div>
-                <div><small>Status Atual</small><strong>{label[selected.status] || selected.status}</strong></div>
-                <div><small>Data da Solicitação</small><strong>{new Date(selected.created_at).toLocaleString('pt-BR')}</strong></div>
-              </div>
+              <dl className="partner-admin-data">
+                <div><dt>CPF ou CNPJ</dt><dd>{selected.document || '—'}</dd></div>
+                <div><dt>Chave Pix</dt><dd>{selected.pix_key || '—'}</dd></div>
+                <div><dt>Redes sociais</dt><dd>{selected.channel || '—'}</dd></div>
+                <div><dt>Cupom</dt><dd>{selected.referral_code || selected.requested_coupon_code || '—'}</dd></div>
+                <div><dt>Situação</dt><dd>{label[selected.status] || selected.status}</dd></div>
+                <div><dt>Data do pedido</dt><dd>{new Date(selected.created_at).toLocaleString('pt-BR')}</dd></div>
+              </dl>
             )}
           </section>
         </div>
       )}
-
-      <style>{styles}</style>
     </section>
   );
 };
-
-const styles = `
-.partner-admin{display:grid;gap:16px}
-.partner-admin-loading{min-height:280px;display:flex;align-items:center;justify-content:center;gap:9px;color:#9cadbf}
-.partner-admin-top{display:flex;justify-content:space-between;gap:18px;align-items:end}
-.partner-admin-top span{font-size:.66rem;font-weight:900;letter-spacing:.11em;color:#67dff3}
-.partner-admin-top h2{margin:6px 0 3px;font-size:1.2rem}
-.partner-admin-top p{font-size:.76rem;color:#91a5b7}
-.partner-admin-top>a,.partner-admin-card-title button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid rgba(203,213,225,.14);border-radius:8px;color:#d8e4ed;background:transparent;font-size:.72rem;font-weight:800}
-.partner-admin-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.partner-admin-stats article{display:flex;gap:10px;padding:15px;border:1px solid rgba(203,213,225,.11);border-radius:13px;background:rgba(12,25,40,.76)}
-.partner-admin-stats svg{color:#66dff3}
-.partner-admin-stats small,.partner-admin-stats strong{display:block}
-.partner-admin-stats small{font-size:.68rem;color:#91a5b7}
-.partner-admin-stats strong{margin-top:3px;font-size:1.1rem}
-
-.partner-admin-card{padding:18px;border:1px solid rgba(203,213,225,.11);border-radius:14px;background:rgba(12,25,40,.8)}
-.partner-admin-card-title{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid rgba(203,213,225,.08)}
-.partner-admin-card-title h3{font-size:1rem}
-.partner-admin-card-title p{margin-top:3px;font-size:.71rem;color:#8fa4b6}
-.partner-admin-list{display:grid}
-.partner-admin-list article{display:grid;grid-template-columns:minmax(170px,1.2fr) 110px 130px 95px auto;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid rgba(203,213,225,.07)}
-.partner-admin-list article:last-child{border-bottom:0}
-.partner-admin-person strong,.partner-admin-person small,.partner-admin-code small,.partner-admin-code strong,.partner-admin-credit-badge small,.partner-admin-credit-badge strong{display:block}
-.partner-admin-person strong{font-size:.82rem}
-.partner-admin-person small,.partner-admin-code small,.partner-admin-credit-badge small{margin-top:2px;font-size:.67rem;color:#8fa4b6}
-.partner-admin-code strong{margin-top:2px;font-size:.78rem;color:#78e7f7;letter-spacing:.06em}
-.partner-admin-credit-badge strong{margin-top:2px;font-size:.82rem}
-.text-emerald{color:#34d399}
-.text-dim{color:#94a3b8}
-
-.partner-admin-status{justify-self:start;padding:4px 7px;border-radius:99px;font-size:.62rem;font-weight:800;color:#f7d075;background:rgba(251,191,36,.12)}
-.partner-admin-status.approved{color:#6de2b2;background:rgba(36,211,154,.12)}
-.partner-admin-status.rejected,.partner-admin-status.suspended{color:#f9a4b5;background:rgba(251,113,133,.12)}
-
-.partner-admin-actions{display:flex;justify-content:end;gap:6px}
-.partner-admin-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 11px;border:0;border-radius:7px;background:#2acde8;color:#031219;font-size:.69rem;font-weight:900;cursor:pointer}
-.partner-admin-actions .subtle{border:1px solid rgba(203,213,225,.14);background:transparent;color:#c9d8e4}
-.partner-admin-actions .btn-manage-credit{border-color:rgba(56,189,248,.35);color:#7dd3fc;background:rgba(56,189,248,.08)}
-.partner-admin-actions .btn-manage-credit:hover{background:rgba(56,189,248,.18);color:#fff}
-.partner-admin-actions .danger{color:#f9a4b5}
-.partner-admin-empty{min-height:160px;display:flex;align-items:center;justify-content:center;color:#8fa4b6;font-size:.8rem}
-
-/* Modal Styling */
-.partner-admin-modal-backdrop{position:fixed;inset:0;z-index:999;padding:20px;display:flex;align-items:center;justify-content:center;background:rgba(2,8,14,.82);backdrop-filter:blur(8px)}
-.partner-admin-modal{position:relative;width:min(100%,720px);max-height:90vh;overflow-y:auto;padding:28px;border:1px solid rgba(203,213,225,.18);border-radius:18px;background:#0b1a2a;box-shadow:0 25px 70px rgba(0,0,0,.6)}
-.modal-partner-header{padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.08)}
-.modal-tag{font-size:.66rem;font-weight:900;letter-spacing:.11em;color:#67dff3}
-.modal-partner-header h2{margin:6px 0 2px;font-size:1.4rem}
-.modal-partner-header p{color:#93a7b9;font-size:.78rem}
-.modal-close{position:absolute;top:14px;right:16px;border:0;background:transparent;color:#aabaca;font-size:1.5rem;cursor:pointer}
-
-.modal-tabs{display:flex;gap:8px;margin:16px 0;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:8px}
-.modal-tab-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:#94a3b8;font-size:.76rem;font-weight:800;cursor:pointer}
-.modal-tab-btn.active{background:rgba(0,180,216,.14);border-color:rgba(0,180,216,.3);color:#38bdf8}
-
-/* Credit Section in Modal */
-.modal-credit-panel{display:grid;gap:18px}
-.credit-summary-cards{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}
-.credit-stat-box{padding:14px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
-.credit-stat-box.main-stat{background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(0,180,216,.08));border-color:rgba(16,185,129,.35)}
-.credit-stat-box small{display:block;font-size:.64rem;color:#8fa4b6;font-weight:700;letter-spacing:.05em}
-.credit-stat-box strong{display:block;margin:4px 0 2px;font-size:1.3rem;font-family:var(--font-heading);color:#fff}
-.credit-stat-box.main-stat strong{color:#34d399;font-size:1.45rem}
-.credit-stat-box span{display:block;font-size:.66rem;color:#94a3b8}
-
-.credit-actions-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:14px}
-.credit-form-card{padding:16px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:10px}
-.form-head{display:flex;align-items:center;gap:7px;font-size:.8rem;color:#fff;padding-bottom:4px}
-.credit-form-card label{display:grid;gap:4px;color:#a8bbca;font-size:.68rem;font-weight:700}
-.credit-form-card input{width:100%;min-height:36px;padding:8px;border:1px solid rgba(203,213,225,.14);border-radius:7px;background:#081625;color:#fff;font-size:.78rem}
-.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-
-.currency-input-wrapper{position:relative;display:flex;align-items:center;width:100%}
-.currency-symbol{position:absolute;left:10px;font-size:.78rem;font-weight:800;color:#38bdf8;pointer-events:none}
-.currency-input-wrapper input{width:100%;padding-left:34px !important}
-
-.btn-grant{display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;margin-top:auto;border:0;border-radius:8px;background:#10b981;color:#fff;font-size:.74rem;font-weight:900;cursor:pointer}
-.btn-grant:hover{background:#059669}
-.btn-usage{display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;margin-top:auto;border:0;border-radius:8px;background:#f43f5e;color:#fff;font-size:.74rem;font-weight:900;cursor:pointer}
-.btn-usage:hover{background:#e11d48}
-
-.credit-history-card{padding:16px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)}
-.history-head{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.06);flex-wrap:wrap}
-.history-head strong{font-size:.82rem;color:#fff}
-.history-head small{font-size:.68rem;color:#94a3b8;margin-left:auto}
-
-.credit-history-loading{min-height:90px;display:flex;align-items:center;justify-content:center;gap:8px;color:#94a3b8;font-size:.78rem}
-.credit-empty{padding:24px 0;text-align:center;color:#64748b;font-size:.76rem}
-.credit-movements-list{display:grid;gap:8px;margin-top:10px;max-height:220px;overflow-y:auto;padding-right:4px}
-.movement-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
-.movement-row.usage{border-left:3px solid #fb7185}
-.movement-row.grant{border-left:3px solid #34d399}
-.movement-left{display:flex;flex-direction:column;gap:2px}
-.movement-date{display:inline-flex;align-items:center;gap:4px;font-size:.64rem;color:#94a3b8}
-.movement-desc{font-size:.78rem;color:#e2e8f0}
-.movement-invoice{font-size:.67rem;color:#38bdf8}
-.movement-right{display:flex;align-items:center;gap:10px;flex-shrink:0;text-align:right}
-.movement-amount{font-size:.86rem;font-family:var(--font-heading)}
-.movement-amount.usage{color:#fb7185}
-.movement-amount.grant{color:#34d399}
-.movement-type-label{font-size:.62rem;color:#94a3b8;display:block}
-.btn-del-movement{background:transparent;border:0;color:#64748b;cursor:pointer;padding:4px}
-.btn-del-movement:hover{color:#fb7185}
-
-/* Approval Tab */
-.partner-approval-form{display:grid;gap:12px}
-.partner-approval-form label{display:grid;gap:5px;color:#a8bbca;font-size:.72rem;font-weight:800}
-.partner-approval-form>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.partner-approval-form input{min-height:40px;padding:9px;border:1px solid rgba(203,213,225,.14);border-radius:8px;background:#081625;color:#fff}
-.btn-approve-submit{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:8px;background:#28cce9;color:#031219;font-size:.8rem;font-weight:900;cursor:pointer}
-
-/* Data Tab */
-.partner-admin-data{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px;border-radius:10px;background:rgba(255,255,255,.03)}
-.partner-admin-data small{display:block;font-size:.65rem;color:#8fa4b6}
-.partner-admin-data strong{display:block;margin-top:2px;font-size:.8rem;overflow-wrap:anywhere;color:#fff}
-
-@media(max-width:740px){
-  .partner-admin-top{align-items:start;flex-direction:column}
-  .partner-admin-stats{grid-template-columns:1fr}
-  .partner-admin-list article{grid-template-columns:1fr;gap:8px}
-  .partner-admin-actions{justify-content:start}
-  .credit-summary-cards{grid-template-columns:1fr}
-  .credit-actions-grid{grid-template-columns:1fr}
-  .form-row-2{grid-template-columns:1fr}
-  .partner-admin-data{grid-template-columns:1fr}
-}
-`;
 
 export default AdminPartners;

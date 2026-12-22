@@ -1,0 +1,97 @@
+/* Financeiro do painel (Financeiro, comissões, cupons e editor de desconto). */
+.finance-center { display: grid; gap: 20px; min-width: 0; }
+.finance-provider { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; color: var(--gx-text-3); font-size: .9rem; }
+.finance-provider strong { color: var(--gx-text); }
+.finance-provider .is-on { color: var(--gx-ok); }
+.finance-provider .is-off { color: var(--gx-warn); }
+.finance-center .gx-tabs .refresh { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding-left: 20px; color: var(--gx-text-2); }
+.finance-center .gx-tabs .refresh:hover { border-bottom-color: transparent; color: var(--gx-text); }
+
+.finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.commissions-layout, .coupons-layout { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+.finance-card { min-width: 0; padding: 20px; border: 1px solid var(--gx-line); border-radius: 8px; background: var(--gx-panel); }
+.finance-card-wide { grid-column: 1 / -1; }
+.commissions-layout > :nth-child(2), .coupons-layout > .finance-card-wide { grid-column: auto; }
+.finance-card-title { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--gx-line); }
+.finance-card-title h2 { margin: 0; font: 500 1.2rem/1.25 var(--font-heading); }
+.finance-card-title p { margin-top: 5px; color: var(--gx-text-3); font-size: .9rem; line-height: 1.5; }
+.finance-empty { padding: 26px 0; color: var(--gx-text-3); }
+.finance-result-count { color: var(--gx-text-3); font-size: .9rem; line-height: 1.5; }
+.finance-table + .finance-result-count, .finance-filter-metrics + .finance-result-count { margin: 14px 0; }
+
+.finance-alerts { border-left: 3px solid #B98A3E; }
+.finance-alert-list article, .recipient-list article, .coupon-list article { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px 20px; padding: 14px 0; border-top: 1px solid var(--gx-line); }
+.finance-alert-list article:first-child, .recipient-list article:first-child, .coupon-list article:first-child { padding-top: 0; border-top: 0; }
+.finance-alert-list article:last-child, .recipient-list article:last-child, .coupon-list > article:last-child { padding-bottom: 0; }
+.finance-center article small { display: block; margin-top: 3px; color: var(--gx-text-3); font-size: .86rem; line-height: 1.45; overflow-wrap: anywhere; }
+.finance-center b, .finance-center td, .recipient-values { font-variant-numeric: tabular-nums; }
+.finance-alert-confirm { grid-column: 1 / -1; display: grid; gap: 12px; padding: 14px 16px; border-radius: 6px; background: var(--gx-bad-bg); }
+.finance-alert-confirm label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
+.finance-alert-confirm > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+
+.finance-checklist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.finance-checklist li { padding: 10px 0; border-top: 1px solid var(--gx-line); color: var(--gx-text-2); line-height: 1.5; }
+.finance-checklist li:first-child { padding-top: 0; border-top: 0; }
+.finance-events > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 10px 0; border-top: 1px solid var(--gx-line); }
+.finance-events > div:first-child { padding-top: 0; border-top: 0; }
+.finance-events small { display: block; color: var(--gx-text-3); }
+
+.finance-coupon-filters { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(0, 1fr)); align-items: end; gap: 14px; margin-bottom: 20px; }
+.finance-coupon-filters .gx-check { align-self: center; grid-column: span 2; }
+.finance-export { grid-column: span 2; justify-self: end; }
+
+.finance-table-wrap { overflow-x: auto; }
+.finance-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.finance-table th { padding: 0 16px 10px 0; border-bottom: 1px solid var(--gx-line-strong); color: var(--gx-text-3); font-size: .82rem; font-weight: 500; text-align: left; white-space: nowrap; }
+.finance-table td { padding: 13px 16px 13px 0; border-bottom: 1px solid var(--gx-line); vertical-align: top; }
+.finance-table tr:last-child td { border-bottom: 0; padding-bottom: 0; }
+.finance-table td small { display: block; margin-top: 3px; color: var(--gx-text-3); font-size: .84rem; }
+.finance-table .is-money { text-align: right; white-space: nowrap; }
+.finance-table th:last-child, .finance-table td:last-child { padding-right: 0; }
+
+.finance-form { display: grid; gap: 15px; }
+.finance-form-row { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; }
+.recipient-values { display: flex; gap: 24px; text-align: right; }
+.finance-center article .recipient-values small { margin: 0 0 2px; }
+.recipient-actions, .coupon-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.coupon-list > article > div:first-child strong { font: 500 1rem/1.4 var(--font-mono); }
+.coupon-usage { color: var(--gx-text-2); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.coupon-editor { grid-column: 1 / -1; display: grid; gap: 16px; margin-top: 6px; padding: 18px; border: 1px solid var(--gx-line); border-radius: 6px; background: var(--gx-ink); }
+.coupon-editor-general { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+.coupon-editor-general .gx-field { flex: 0 1 260px; }
+.coupon-editor-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding-top: 16px; border-top: 1px solid var(--gx-line); }
+.coupon-editor-head .gx-search { flex: 0 1 260px; }
+.coupon-editor-list { max-height: 380px; overflow-y: auto; border-block: 1px solid var(--gx-line); }
+.coupon-editor-list > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 6px 10px 0; border-top: 1px solid var(--gx-line); }
+.coupon-editor-list > div:first-child { border-top: 0; }
+.coupon-editor-list small { display: block; color: var(--gx-text-3); }
+.coupon-editor-list .is-special small { color: var(--gx-ok); }
+.coupon-editor-list label { flex: none; display: flex; align-items: center; gap: 7px; color: var(--gx-text-3); }
+.gx .coupon-editor-list input { width: 92px; text-align: right; }
+.coupon-editor-empty { display: flex; align-items: center; gap: 8px; color: var(--gx-text-3); }
+.coupon-editor > .gx-btn { justify-self: end; }
+
+@media (max-width: 1240px) {
+  .commissions-layout, .coupons-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .finance-grid { grid-template-columns: minmax(0, 1fr); }
+  .finance-coupon-filters { grid-template-columns: 1fr 1fr; }
+  .finance-coupon-filters .finance-search, .finance-coupon-filters .gx-check, .finance-export { grid-column: 1 / -1; justify-self: stretch; }
+}
+@media (max-width: 640px) {
+  .finance-card { padding: 16px; }
+  .finance-alert-list article, .recipient-list article, .coupon-list article { grid-template-columns: minmax(0, 1fr); }
+  .recipient-values { justify-content: flex-start; text-align: left; }
+  .recipient-actions, .coupon-actions { justify-content: flex-start; }
+  .finance-form-row { align-items: end; }
+  .finance-table, .finance-table tbody, .finance-table tr { display: block; }
+  .finance-table thead { display: none; }
+  .finance-table tr { padding: 14px 0; border-top: 1px solid var(--gx-line); }
+  .finance-table tr:first-child { padding-top: 0; border-top: 0; }
+  .finance-table td, .finance-table tr:last-child td { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 2px 12px; padding: 4px 0; border: 0; overflow-wrap: anywhere; }
+  .finance-table td::before { content: attr(data-label); grid-row: 1 / span 4; color: var(--gx-text-3); font-size: .86rem; }
+  .finance-table td > * { grid-column: 2; justify-self: start; }
+  .finance-table .is-money { text-align: left; }
+}

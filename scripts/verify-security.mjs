@@ -207,7 +207,9 @@ assert.ok(vercelConfig.redirects.some(rule => rule.source === '/(.*)' && rule.ha
 assert.match(readFileSync('src/App.jsx', 'utf8'), /<OAuthReturn \/>/, 'quem volta do Google segue para o destino guardado');
 const partnerPortalPage = readFileSync('src/pages/PartnerPortal.jsx', 'utf8');
 assert.match(partnerPortalPage, /<Link to="\/"[^>]*>.*Voltar ao site/, 'voltar ao site não encerra a sessão');
-assert.equal((partnerPortalPage.match(/\{partnerExits\}|: partnerExits\}/g) || []).length, 3, 'as três telas do parceiro têm as duas saídas');
+assert.match(partnerPortalPage, /const shell = content => \([\s\S]*?: partnerExits\}[\s\S]*?\{content\}/, 'a moldura do parceiro tem as duas saídas');
+assert.equal((partnerPortalPage.match(/return shell\(/g) || []).length, 5, 'todas as telas do parceiro usam a moldura');
+assert.doesNotMatch(partnerPortalPage, /^ {2,4}(?:if \(.*\) )?return \(?\s*</m, 'nenhuma tela do parceiro fica fora da moldura');
 const siteHeader = readFileSync('src/components/Header.jsx', 'utf8');
 assert.match(siteHeader, /partnerStatus && <Link to="\/parceiros\/painel" className="gh-staff-btn"/, 'botão do painel do parceiro no cabeçalho');
 assert.match(read('_parceiro_no_cabecalho.sql'), /revoke all on function public\.current_partner_status\(\) from public, anon/);

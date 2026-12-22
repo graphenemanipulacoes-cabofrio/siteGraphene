@@ -56,8 +56,8 @@ export default function AdminAppInstall({ install, onClose, onInstalled }) {
             <p>Abra o painel pela tela inicial do celular, em tela cheia, como um aplicativo.</p>
             {guide}
             <div className="aai-actions">
-                {showButton && <button type="button" className="aai-btn primary" onClick={handleInstall} disabled={busy}><Download size={17} aria-hidden="true" /> Instalar app</button>}
-                <button type="button" className="aai-btn" onClick={onClose}>Agora não</button>
+                {showButton && <button type="button" className="gx-btn gx-btn-primary" onClick={handleInstall} disabled={busy}><Download size={17} aria-hidden="true" /> Instalar app</button>}
+                <button type="button" className="gx-btn gx-btn-ghost" onClick={onClose}>Agora não</button>
             </div>
         </div>
     </section>;

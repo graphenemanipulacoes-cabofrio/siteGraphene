@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CircleDollarSign, ExternalLink, Gift, LoaderCircle, Receipt, RefreshCw, Save, Scale, Settings2, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertTriangle, ExternalLink, LoaderCircle, RefreshCw, Save, Settings2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabaseClient';
@@ -92,8 +92,8 @@ function TermsForm({ partner, settings, busy, onSave }) {
         <label htmlFor={id('notes')}>Observações internas</label>
         <textarea id={id('notes')} rows="2" maxLength="1000" value={form.notes} onChange={set('notes')} />
         <div className="pr-form-actions">
-            {suggestion !== null && <button type="button" className="pr-button-subtle" onClick={useSuggestion}>Usar mínimo sugerido: {money(suggestion)}</button>}
-            <button type="submit" disabled={busy === `terms-${partner.recipientId}`}><Save size={15} aria-hidden="true" /> Salvar regras</button>
+            {suggestion !== null && <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={useSuggestion}>Usar mínimo sugerido: {money(suggestion)}</button>}
+            <button type="submit" className="gx-btn gx-btn-primary gx-btn-sm" disabled={busy === `terms-${partner.recipientId}`}><Save size={15} aria-hidden="true" /> Salvar regras</button>
         </div>
     </form>;
 }
@@ -111,7 +111,7 @@ function DeliveryForm({ partner, month, busy, onSave }) {
         </div>
         <label htmlFor={id('note')}>Observação</label>
         <input id={id('note')} maxLength="300" value={form.note} onChange={set('note')} />
-        <div className="pr-form-actions"><button type="submit" disabled={busy === `delivery-${partner.recipientId}`}><Save size={15} aria-hidden="true" /> Salvar postagens</button></div>
+        <div className="pr-form-actions"><button type="submit" className="gx-btn gx-btn-primary gx-btn-sm" disabled={busy === `delivery-${partner.recipientId}`}><Save size={15} aria-hidden="true" /> Salvar postagens</button></div>
     </form>;
 }
 
@@ -137,7 +137,7 @@ function PartnerRow({ partner, month, settings, busy, onSaveTerms, onSaveDeliver
                     <small>{money(partner.month.sales)} de {money(minimum)}</small>
                 </> : <small>Sem mínimo definido</small>}
             </div>
-            <button type="button" className="pr-button-subtle" aria-expanded={open} onClick={() => setOpen(current => !current)}>{open ? 'Fechar' : 'Detalhes'}</button>
+            <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" aria-expanded={open} onClick={() => setOpen(current => !current)}>{open ? 'Fechar' : 'Detalhes'}</button>
         </div>
         {status.suggestion && <p className="pr-suggestion"><AlertTriangle size={15} aria-hidden="true" /> {SUGGESTION_LABELS[status.suggestion]}. A decisão é sua.</p>}
         {!partner.previousDelivered && <p className="pr-suggestion"><AlertTriangle size={15} aria-hidden="true" /> Postagens do mês passado incompletas. Não libere o próximo vale antes de conferir.</p>}
@@ -172,7 +172,7 @@ function CostsPanel({ report, busy, onSaveSettings, onSaveProduct }) {
     const filled = products.filter(product => product.costPercent !== null).length;
     const draftOf = product => drafts[product.id] ?? (product.costPercent !== null && product.price > 0 ? (product.price * product.costPercent / 100).toFixed(2) : '');
     return <section className="pr-card">
-        <div className="pr-card-title"><div><h3>Custos</h3><p>Privado: só administradores veem. O custo de cada produto substitui o padrão.</p></div><Settings2 aria-hidden="true" /></div>
+        <div className="pr-card-title"><div><h3>Custos</h3><p>Privado: só administradores veem. O custo de cada produto substitui o padrão.</p></div></div>
         <form className="pr-form" onSubmit={event => { event.preventDefault(); onSaveSettings(form); }}>
             <div className="pr-form-grid">
                 <div><label htmlFor="cost-default">Custo padrão do produto (% do preço)</label><input id="cost-default" type="number" min="0" max="200" step="0.01" required value={form.defaultCostPercent} onChange={set('defaultCostPercent')} /></div>
@@ -180,7 +180,7 @@ function CostsPanel({ report, busy, onSaveSettings, onSaveProduct }) {
                 <div><label htmlFor="cost-tax">Impostos (% do valor pago)</label><input id="cost-tax" type="number" min="0" max="100" step="0.01" required value={form.taxPercent} onChange={set('taxPercent')} /></div>
                 <div><label htmlFor="cost-payment">Taxa, se o pagamento não informar (%)</label><input id="cost-payment" type="number" min="0" max="100" step="0.01" required value={form.paymentPercent} onChange={set('paymentPercent')} /></div>
             </div>
-            <div className="pr-form-actions"><button type="submit" disabled={busy === 'settings'}><Save size={15} aria-hidden="true" /> Confirmar custos</button></div>
+            <div className="pr-form-actions"><button type="submit" className="gx-btn gx-btn-primary gx-btn-sm" disabled={busy === 'settings'}><Save size={15} aria-hidden="true" /> Confirmar custos</button></div>
         </form>
         <div className="pr-products-head">
             <div><h4>Custo por produto</h4><p>{filled} de {products.length} produtos com custo próprio. Os demais usam o padrão.</p></div>
@@ -196,7 +196,7 @@ function CostsPanel({ report, busy, onSaveSettings, onSaveProduct }) {
                     <label htmlFor={`cost-${product.id}`} className="pr-visually-hidden">Custo em reais de {product.name}</label>
                     <input id={`cost-${product.id}`} type="number" min="0" step="0.01" placeholder="Custo em R$" disabled={!(product.price > 0)} value={draft} onChange={event => setDrafts(current => ({ ...current, [product.id]: event.target.value }))} />
                     <small className="pr-percent">{percent !== null ? `${percent.toFixed(1).replace('.', ',')}%` : 'Padrão'}</small>
-                    <button type="submit" className="pr-button-subtle" disabled={!(product.price > 0) || busy === `product-${product.id}`}>Salvar</button>
+                    <button type="submit" className="gx-btn gx-btn-outline gx-btn-sm" disabled={!(product.price > 0) || busy === `product-${product.id}`}>Salvar</button>
                 </form>;
             })}
         </div>
@@ -251,7 +251,7 @@ export default function AdminPartnerResults({ onUnauthorized, api }) {
     const saveProduct = (product, costPercent) => save(`product-${product.id}`, { action: 'save_product_cost', productId: product.id, costPercent }, costPercent === null ? 'Produto voltou ao custo padrão.' : 'Custo do produto salvo.');
 
     if (loading && !report) return <div className="pr-loading"><LoaderCircle className="spin" aria-hidden="true" /> Calculando o resultado das parcerias...</div>;
-    if (failed && !report) return <div className="pr-loading"><p>Não foi possível carregar agora.</p><button type="button" className="pr-button-subtle" onClick={load}>Tentar de novo</button></div>;
+    if (failed && !report) return <div className="pr-loading"><p>Não foi possível carregar agora.</p><button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={load}>Tentar de novo</button></div>;
     if (!report) return null;
 
     const { summary, settings, partners, allPaid } = report;
@@ -260,8 +260,8 @@ export default function AdminPartnerResults({ onUnauthorized, api }) {
     return <section className="partner-results">
         <div className="pr-toolbar">
             <div><label htmlFor="pr-month">Mês</label><input id="pr-month" type="month" value={month} max={currentMonth()} onChange={event => event.target.value && setMonth(event.target.value)} /></div>
-            <button type="button" className="pr-button-subtle" onClick={() => setShowCosts(current => !current)} aria-expanded={showCosts}><Settings2 size={15} aria-hidden="true" /> Custos</button>
-            <button type="button" className="pr-button-subtle" onClick={load} disabled={loading}><RefreshCw size={15} aria-hidden="true" /> Atualizar</button>
+            <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={() => setShowCosts(current => !current)} aria-expanded={showCosts}><Settings2 size={15} aria-hidden="true" /> Custos</button>
+            <button type="button" className="gx-btn gx-btn-outline gx-btn-sm" onClick={load} disabled={loading}><RefreshCw size={15} aria-hidden="true" /> Atualizar</button>
         </div>
 
         <p className={settings.confirmedAt ? 'pr-source' : 'pr-source is-warning'}>
@@ -269,15 +269,15 @@ export default function AdminPartnerResults({ onUnauthorized, api }) {
             {' '}Vendas, comissões, vales e taxas do Mercado Pago vêm dos registros reais. Só contam pedidos pagos, sem frete.
         </p>
 
-        <div className="pr-metrics">
-            <article><CircleDollarSign aria-hidden="true" /><div><span>Vendas com cupom no mês</span><strong>{money(summary.sales)}</strong></div></article>
-            <article><Receipt aria-hidden="true" /><div><span>Comissões das parceiras</span><strong>{money(summary.commission)}</strong></div></article>
-            <article><Gift aria-hidden="true" /><div><span>Custo dos vales</span><strong>{money(summary.valeCost)}</strong></div></article>
-            <article><Scale aria-hidden="true" /><div><span>Resultado das parcerias</span><Result value={summary.result} /></div></article>
+        <div className="gx-metrics">
+            <div><strong>{money(summary.sales)}</strong><span>Vendas com cupom no mês</span></div>
+            <div><strong>{money(summary.commission)}</strong><span>Comissões das parceiras</span></div>
+            <div><strong>{money(summary.valeCost)}</strong><span>Custo dos vales</span></div>
+            <div><Result value={summary.result} /><span>Resultado das parcerias</span></div>
         </div>
 
         {alerts.length > 0 && <section className="pr-alerts" aria-label="Parcerias que precisam de atenção">
-            <h3><AlertTriangle size={17} aria-hidden="true" /> Precisam de atenção agora</h3>
+            <h3>Precisam de atenção agora</h3>
             <ul>{alerts.map(partner => <li key={partner.recipientId}><strong>{partner.name}</strong>: {partner.status.code === 'no_terms' ? 'defina as regras da parceria' : !partner.previousDelivered && !['attention', 'review'].includes(partner.status.code) ? 'postagens do mês passado incompletas' : SUGGESTION_LABELS[partner.status.suggestion] || PARTNER_STATUS_LABELS[partner.status.code]}</li>)}</ul>
         </section>}
 

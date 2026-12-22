@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import Button from './Button';
-import { Plus, Pencil, Trash2, X, Upload, Image as ImageIcon } from 'lucide-react';
+import Button from './staff/StaffButton';
+import '../styles/admin-products.css';
+import { Plus, Trash2, X, Upload, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     DndContext,
@@ -257,33 +258,24 @@ const AdminProducts = ({ api = adminProductsApi }) => {
         }
     };
 
-    return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                <Button variant="outline" onClick={handleSaveOrder} style={{ flex: 1, minWidth: '160px', justifyContent: 'center' }}>
-                    💾 Salvar Ordem
-                </Button>
-                <Button variant="primary" onClick={() => handleOpenModal()} style={{ flex: 1, minWidth: '160px', justifyContent: 'center' }}>
-                    <Plus size={20} /> Novo Produto
-                </Button>
-            </div>
+    const draggedProduct = activeId ? products.find(product => product.id === activeId) : null;
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <div role="group" aria-label="Filtrar produtos" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+    return (
+        <div className="prod-admin">
+            <div className="prod-bar">
+                <div role="group" aria-label="Filtrar produtos" className="gx-tabs">
                     {visibilityFilters.map(item => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            aria-pressed={visibility === item.id}
-                            onClick={() => setVisibility(item.id)}
-                            style={{ padding: '8px 14px', borderRadius: '999px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-white)', background: visibility === item.id ? 'rgba(34,199,232,0.16)' : 'rgba(255,255,255,0.04)', border: `1px solid ${visibility === item.id ? 'var(--primary)' : 'rgba(255,255,255,0.14)'}` }}
-                        >
+                        <button key={item.id} type="button" aria-pressed={visibility === item.id} onClick={() => setVisibility(item.id)}>
                             {item.label}
                         </button>
                     ))}
                 </div>
-                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-light)' }}>Produto fora do site não aparece na loja nem pode ser comprado. Ele continua aqui e pode voltar quando quiser.</p>
+                <div className="prod-actions">
+                    <Button variant="outline" onClick={handleSaveOrder}>Salvar ordem</Button>
+                    <Button variant="primary" onClick={() => handleOpenModal()}><Plus size={18} aria-hidden="true" /> Novo produto</Button>
+                </div>
             </div>
+            <p className="prod-hint">Produto fora do site não aparece na loja nem pode ser comprado. Ele continua aqui e pode voltar quando quiser.</p>
 
             <DndContext
                 sensors={sensors}
@@ -292,17 +284,13 @@ const AdminProducts = ({ api = adminProductsApi }) => {
                 onDragEnd={handleDragEnd}
                 onDragCancel={() => setActiveId(null)}
             >
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(250px, 100%), 1fr))',
-                    gap: '1.5rem'
-                }}>
+                <div className="prod-grid">
                     <SortableContext
                         items={shownProducts.map(p => p.id)}
                         strategy={rectSortingStrategy}
                     >
                         {shownProducts.length === 0 && !loading && (
-                            <p style={{ opacity: 0.5, gridColumn: '1/-1', textAlign: 'center', padding: '2rem' }}>
+                            <p className="gx-empty">
                                 {products.length === 0 ? 'Nenhum produto cadastrado.' : 'Nenhum produto neste filtro.'}
                             </p>
                         )}
@@ -320,158 +308,67 @@ const AdminProducts = ({ api = adminProductsApi }) => {
                 </div>
 
                 <DragOverlay>
-                    {activeId ? (
-                        <div style={{ padding: '1.5rem', borderRadius: 'var(--radius-md)', position: 'relative', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-dark-secondary)', border: '1px solid var(--border-dark)', opacity: 0.9 }}>
-                            {(() => {
-                                const product = products.find(p => p.id === activeId);
-                                if (!product) return null;
-                                return (
-                                    <>
-                                        <div style={{ height: '180px', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            {product.image_url ? (
-                                                <img src={product.image_url} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                                            ) : (
-                                                <ImageIcon size={40} opacity={0.3} />
-                                            )}
-                                        </div>
-                                        <div style={{ flex: 1 }}>
-                                            <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '0.5rem' }} className="text-gradient">{product.name}</h3>
-                                        </div>
-                                    </>
-                                );
-                            })()}
+                    {draggedProduct ? (
+                        <div className="prod-card">
+                            <div className="prod-photo">
+                                {draggedProduct.image_url ? <img src={draggedProduct.image_url} alt={draggedProduct.name} /> : <ImageIcon size={40} aria-hidden="true" />}
+                            </div>
+                            <div className="prod-info"><h3>{draggedProduct.name}</h3></div>
                         </div>
                     ) : null}
                 </DragOverlay>
             </DndContext>
 
-            {/* Modal */}
             {isModalOpen && (
-                <div style={{
-                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                    background: 'rgba(0,0,0,0.85)', zIndex: 9999,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    padding: '16px',
-                    backdropFilter: 'blur(10px)'
-                }}>
-                    <div style={{
-                        width: '100%',
-                        maxWidth: '720px',
-                        padding: 'clamp(1.25rem, 4vw, 2rem)',
-                        background: 'var(--bg-dark-secondary)',
-                        border: '1px solid var(--border-dark)',
-                        borderRadius: '16px',
-                        position: 'relative',
-                        maxHeight: 'calc(100vh - 32px)',
-                        minHeight: 'auto',
-                        height: 'auto',
-                        overflowY: 'auto',
-                        margin: '0',
-                        display: 'flex',
-                        flexDirection: 'column'
-                    }}>
-                        <button
-                            onClick={() => setIsModalOpen(false)}
-                            style={{ position: 'absolute', top: '20px', right: '20px', background: 'transparent', border: 'none', color: 'white', cursor: 'pointer' }}
-                        >
-                            <X size={24} />
-                        </button>
+                <div className="prod-modal">
+                    <div className="prod-modal-box" role="dialog" aria-modal="true" aria-labelledby="prod-modal-title">
+                        <div className="prod-modal-head">
+                            <h2 id="prod-modal-title">{editingProduct ? 'Editar produto' : 'Novo produto'}</h2>
+                            <Button type="button" variant="ghost" className="gx-btn-icon" onClick={() => setIsModalOpen(false)} aria-label="Fechar"><X size={22} aria-hidden="true" /></Button>
+                        </div>
 
-                        <h2 style={{ fontSize: '1.35rem', fontWeight: 'bold', marginBottom: '1.25rem' }}>
-                            {editingProduct ? 'Editar Produto' : 'Novo Produto'}
-                        </h2>
-
-                        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-
-                            {/* Image Upload */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                <label style={{ fontSize: '0.9rem', opacity: 0.8 }}>Imagem do Produto</label>
-                                <label style={{
-                                    height: '120px', border: '2px dashed rgba(255,255,255,0.2)', borderRadius: '10px',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                                    background: 'rgba(255,255,255,0.02)', overflow: 'hidden', position: 'relative'
-                                }}>
-                                    {imagePreview ? (
-                                        <img src={imagePreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                                    ) : (
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', opacity: 0.5 }}>
-                                            <Upload size={24} />
-                                            <span>Clique para enviar</span>
-                                        </div>
-                                    )}
-                                    <input type="file" accept="image/*" onChange={handleFileChange} style={{ display: 'none' }} />
+                        <form onSubmit={handleSave} className="prod-form">
+                            <div className="gx-field">
+                                <span>Imagem do produto</span>
+                                <label className="prod-upload">
+                                    {imagePreview ? <img src={imagePreview} alt="Imagem escolhida" /> : <span><Upload size={18} aria-hidden="true" /> Escolher imagem</span>}
+                                    <input type="file" accept="image/*" onChange={handleFileChange} aria-label="Imagem do produto" />
                                 </label>
                             </div>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                <label style={{ fontSize: '0.9rem', opacity: 0.8 }}>Nome do Produto</label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={name}
-                                    onChange={e => setName(e.target.value)}
-                                    style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: 'white', outline: 'none' }}
-                                />
-                            </div>
+                            <label className="gx-field"><span>Nome do produto</span>
+                                <input type="text" required value={name} onChange={e => setName(e.target.value)} />
+                            </label>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                <label style={{ fontSize: '0.9rem', opacity: 0.8 }}>Descrição</label>
-                                <textarea
-                                    rows="3"
-                                    value={description}
-                                    onChange={e => setDescription(e.target.value)}
-                                    style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: 'white', outline: 'none', resize: 'vertical' }}
-                                />
-                            </div>
+                            <label className="gx-field"><span>Descrição</span>
+                                <textarea rows="3" value={description} onChange={e => setDescription(e.target.value)} />
+                            </label>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                <label htmlFor="product-composition" style={{ fontSize: '0.9rem', opacity: 0.8 }}>Composição</label>
-                                <textarea
-                                    id="product-composition"
-                                    rows="2"
-                                    maxLength={2000}
-                                    value={composition}
-                                    onChange={e => setComposition(e.target.value)}
-                                    style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: 'white', outline: 'none', resize: 'vertical' }}
-                                />
-                            </div>
+                            <label className="gx-field" htmlFor="product-composition"><span>Composição</span>
+                                <textarea id="product-composition" rows="2" maxLength={2000} value={composition} onChange={e => setComposition(e.target.value)} />
+                            </label>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                <label htmlFor="product-warnings" style={{ fontSize: '0.9rem', opacity: 0.8 }}>Advertências</label>
-                                <textarea
-                                    id="product-warnings"
-                                    rows="2"
-                                    maxLength={2000}
-                                    value={warnings}
-                                    onChange={e => setWarnings(e.target.value)}
-                                    style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: 'white', outline: 'none', resize: 'vertical' }}
-                                />
-                                <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>Preencha composição e advertências com o responsável técnico. Só aparecem no site quando preenchidas.</span>
+                            <div className="gx-field">
+                                <label htmlFor="product-warnings" className="gx-label">Advertências</label>
+                                <textarea id="product-warnings" rows="2" maxLength={2000} value={warnings} onChange={e => setWarnings(e.target.value)} />
+                                <small className="gx-help">Preencha composição e advertências com o responsável técnico. Só aparecem no site quando preenchidas.</small>
                             </div>
 
                             <ProductOptionsEditor value={options} onChange={setOptions} catalog={catalog} onAddFlavor={handleAddFlavor} onRemoveFlavor={handleRemoveFlavor} />
 
-                            {options.sizes.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                <label style={{ fontSize: '0.9rem', opacity: 0.8 }}>Preço (R$) - Opcional</label>
-                                <div style={{ display: 'flex', gap: '10px' }}>
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        value={price}
-                                        onChange={e => setPrice(e.target.value)}
-                                        placeholder="0.00"
-                                        style={{ flex: 1, padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: 'white', outline: 'none' }}
-                                    />
-                                    <Button type="button" variant="outline" onClick={() => setPrice(0)} title="Remover preço">
-                                        <Trash2 size={18} />
-                                    </Button>
+                            {options.sizes.length === 0 && <div className="gx-field">
+                                <label htmlFor="product-price" className="gx-label">Preço (R$), opcional</label>
+                                <div className="prod-price-row">
+                                    <input id="product-price" type="number" step="0.01" value={price} onChange={e => setPrice(e.target.value)} placeholder="0,00" />
+                                    <Button type="button" variant="outline" className="gx-btn-icon" onClick={() => setPrice(0)} title="Remover preço" aria-label="Remover preço"><Trash2 size={18} aria-hidden="true" /></Button>
                                 </div>
-                                <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>Deixe em branco ou clique na lixeira para ocultar o preço.</span>
+                                <small className="gx-help">Deixe em branco ou clique na lixeira para ocultar o preço.</small>
                             </div>}
 
-                            <Button type="submit" variant="primary" style={{ marginTop: '0.35rem', justifyContent: 'center' }} disabled={uploading}>
-                                {uploading ? 'Salvando...' : 'Salvar Produto'}
-                            </Button>
+                            <div className="prod-form-end">
+                                <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
+                                <Button type="submit" variant="primary" disabled={uploading}>{uploading ? 'Salvando...' : 'Salvar produto'}</Button>
+                            </div>
                         </form>
                     </div>
                 </div>

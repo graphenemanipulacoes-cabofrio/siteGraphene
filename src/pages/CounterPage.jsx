@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Chrome, Clock, Copy, ExternalLink, FileText, Inbox, LoaderCircle, LockKeyhole, LogOut, MapPin, MessageCircle, Moon, PackageCheck, Printer, Receipt, RefreshCw, Search, ShieldCheck, StickyNote, Sun, Truck, UserRound, X, XCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, FileText, Inbox, LoaderCircle, LockKeyhole, LogOut, MapPin, MessageCircle, Moon, PackageCheck, Printer, Receipt, RefreshCw, Search, ShieldCheck, StickyNote, Sun, Truck, UserRound, X, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import PasswordField from '../components/PasswordField';
+import StaffFonts from '../components/staff/StaffFonts';
+import StaffSignIn from '../components/staff/StaffSignIn';
 import PrescriptionFiles from '../components/PrescriptionFiles';
 import { counterRequest, enterStaffArea } from '../lib/counterApi';
 import { currentAccountEmail, signInWithEmail, startGoogleLogin } from '../lib/accountAuth';
@@ -369,31 +370,25 @@ export default function CounterPage() {
     const selectedTitle = selected ? selected.type === 'orders' ? `Pedido ${shortId(selected.id)}` : `Solicitação ${selected.id}` : '';
     const lastUpdate = updatedAt ? new Date(updatedAt).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) : null;
 
-    if (!session) return <main className="counter-root counter-login" data-theme={theme}>
-        <div className="counter-login-top"><ThemeToggle theme={theme} onToggle={toggleTheme}/></div>
-        <div className="counter-login-brand">
-            <img src="/assets/logo.png" alt="Graphène"/>
-            <h1>Balcão da loja</h1>
-            <p>Orçamentos dos clientes, pedidos para separar e endereços de entrega, num só lugar.</p>
-            <div><ShieldCheck size={20} aria-hidden="true"/> Acesso só para a equipe autorizada</div>
-        </div>
-        <form className="counter-login-form" onSubmit={login}>
-            <h2>Entrar no balcão</h2>
-            <p>Entre com o e-mail cadastrado pelo administrador (senha ou Google). Administradores usam o e-mail deles.</p>
-            <button type="button" className="counter-button large" onClick={loginWithGoogle} disabled={loginBusy}><Chrome size={18} aria-hidden="true"/> Continuar com Google</button>
-            <label htmlFor="counter-email">E-mail<input id="counter-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required value={credentials.email} onChange={e => setCredentials({ ...credentials, email: e.target.value })}/></label>
-            <label htmlFor="counter-password">Senha<PasswordField id="counter-password" autoComplete="current-password" required value={credentials.password} onChange={e => setCredentials({ ...credentials, password: e.target.value })}/></label>
-            {loginError && <div className="counter-error" role="alert">{loginError}</div>}
-            <button className="counter-button primary large" disabled={loginBusy}>{loginBusy ? <LoaderCircle className="counter-spin" size={18} aria-hidden="true"/> : <LockKeyhole size={18} aria-hidden="true"/>}{loginBusy ? 'Entrando…' : 'Entrar no balcão'}</button>
-            <p className="counter-muted">Esqueceu a senha? Use “Esqueci minha senha” em <Link to="/entrar">Entrar</Link>.</p>
-            <p className="counter-muted">O acesso fica salvo neste navegador até você clicar em “Sair”. Use só computadores da loja.</p>
-            <Link to="/" className="counter-back"><ArrowLeft size={14} aria-hidden="true"/> Voltar ao site</Link>
-        </form>
-    </main>;
+    if (!session) return <StaffSignIn
+        title="Balcão da loja"
+        lead="Orçamentos dos clientes, pedidos para separar e endereços de entrega."
+        credentials={credentials}
+        onChange={setCredentials}
+        onSubmit={login}
+        onGoogle={loginWithGoogle}
+        busy={loginBusy}
+        message={loginError}
+        submitLabel="Entrar no balcão"
+    >
+        <Link to="/entrar">Esqueci minha senha</Link>
+        <p>O acesso fica salvo neste navegador até você clicar em “Sair”. Use só computadores da loja.</p>
+    </StaffSignIn>;
 
     return <div className="counter-root counter-workspace" data-theme={theme}>
+        <StaffFonts />
         <aside className="counter-sidebar">
-            <Link className="counter-brand" to="/balcaographene"><img src="/assets/logo.png" alt="Graphène"/><span>Balcão da loja</span></Link>
+            <Link className="counter-brand" to="/balcaographene"><strong>Graphène</strong><span>Balcão da loja</span></Link>
             <nav aria-label="Áreas do balcão">
                 <button className={tab === 'requests' ? 'active' : ''} aria-current={tab === 'requests' ? 'page' : undefined} onClick={() => switchTab('requests')}><Inbox size={20} aria-hidden="true"/>Orçamentos{metrics.requests > 0 && <span title="Orçamentos para responder">{metrics.requests}</span>}</button>
                 <button className={tab === 'orders' ? 'active' : ''} aria-current={tab === 'orders' ? 'page' : undefined} onClick={() => switchTab('orders')}><PackageCheck size={20} aria-hidden="true"/>Pedidos{metrics.preparation > 0 && <span title="Pedidos para separar">{metrics.preparation}</span>}</button>

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { ArrowLeft, Chrome, LoaderCircle, LockKeyhole, LogOut, Monitor, LayoutGrid, ShieldCheck } from 'lucide-react';
 import AdminProducts from '../components/AdminProducts';
 import AdminMaterials from '../components/AdminMaterials';
-import PasswordField from '../components/PasswordField';
+import StaffFonts from '../components/staff/StaffFonts';
+import StaffSignIn from '../components/staff/StaffSignIn';
 import { materialsApi } from '../lib/materialsApi';
 import { counterRequest, enterStaffArea } from '../lib/counterApi';
 import { currentAccountEmail, signInWithEmail, startGoogleLogin } from '../lib/accountAuth';
@@ -100,38 +100,38 @@ export default function FarmaceuticoPage() {
         revoke('Você saiu da área do farmacêutico.'); setChecked(false); setBusy(false);
     };
 
-    if (!session) return <main className="staff-root">
-        <div className="staff-login">
-            <form className="staff-login-card" onSubmit={login}>
-                <img src="/assets/logo.png" alt="Graphène Farmácia de Manipulação" />
-                <h1>Área do farmacêutico</h1>
-                <p>Entre com o e-mail cadastrado pelo administrador (senha ou Google). Administradores usam o e-mail deles.</p>
-                {message && <div className="staff-error" role="alert">{message}</div>}
-                <button type="button" className="staff-btn" onClick={loginWithGoogle} disabled={busy}><Chrome size={18} aria-hidden="true" /> Continuar com Google</button>
-                <label className="staff-field">E-mail<input type="email" autoComplete="email" required value={credentials.email} onChange={e => setCredentials({ ...credentials, email: e.target.value })} /></label>
-                <label className="staff-field">Senha<PasswordField autoComplete="current-password" required value={credentials.password} onChange={e => setCredentials({ ...credentials, password: e.target.value })} /></label>
-                <button className="staff-btn primary" disabled={busy}>{busy ? <LoaderCircle size={18} className="staff-spin" aria-hidden="true" /> : <LockKeyhole size={18} aria-hidden="true" />} {busy ? 'Entrando…' : 'Entrar'}</button>
-                <div className="staff-login-links"><Link to="/colaboradores"><ArrowLeft size={14} aria-hidden="true" /> Área da equipe</Link><Link to="/entrar">Esqueci minha senha</Link></div>
-            </form>
-        </div>
-    </main>;
+    if (!session) return <StaffSignIn
+        title="Área do farmacêutico"
+        lead="Entre com o e-mail cadastrado pelo administrador."
+        credentials={credentials}
+        onChange={setCredentials}
+        onSubmit={login}
+        onGoogle={loginWithGoogle}
+        busy={busy}
+        message={message}
+        submitLabel="Entrar"
+        back={{ to: '/colaboradores', label: 'Área da equipe' }}
+    >
+        <Link to="/entrar">Esqueci minha senha</Link>
+    </StaffSignIn>;
 
-    return <main className="staff-root">
+    return <main className="gx staff-root">
+        <StaffFonts />
         <Toaster position="top-right" richColors />
         <div className="staff-shell wide">
-            <header className="staff-bar">
-                <div className="staff-bar-left">
-                    <img src="/assets/logo.png" alt="Graphène" />
-                    <div className="staff-bar-title"><strong>Catálogo da Graphène</strong><span>{session.user?.displayName || session.user?.username} · {(staffRoleLabels[session.user?.role] || 'Farmacêutico').toLowerCase()}</span></div>
+            <header className="staff-top">
+                <div>
+                    <h1>Catálogo</h1>
+                    <p>{session.user?.displayName || session.user?.username} · {(staffRoleLabels[session.user?.role] || 'Farmacêutico').toLowerCase()}</p>
                 </div>
-                <div className="staff-bar-actions">
-                    {session.user?.role === 'admin' && <Link className="staff-btn" to="/admin"><ShieldCheck size={16} aria-hidden="true" /> Administração</Link>}
-                    <Link className="staff-btn" to="/balcaographene"><Monitor size={16} aria-hidden="true" /> Balcão</Link>
-                    <Link className="staff-btn" to="/colaboradores"><LayoutGrid size={16} aria-hidden="true" /> Área da equipe</Link>
-                    <button type="button" className="staff-btn" onClick={logout} disabled={busy}><LogOut size={16} aria-hidden="true" /> Sair</button>
-                </div>
+                <nav className="staff-top-links" aria-label="Outras áreas">
+                    {session.user?.role === 'admin' && <Link to="/admin">Administração</Link>}
+                    <Link to="/balcaographene">Balcão</Link>
+                    <Link to="/colaboradores">Área da equipe</Link>
+                    <button type="button" onClick={logout} disabled={busy}>Sair</button>
+                </nav>
             </header>
-            <nav className="staff-catalog-tabs" aria-label="Catálogos"><button className={`staff-btn ${view === 'products' ? 'primary' : ''}`} aria-pressed={view === 'products'} onClick={() => setView('products')}>Produtos</button><button className={`staff-btn ${view === 'materials' ? 'primary' : ''}`} aria-pressed={view === 'materials'} onClick={() => setView('materials')}>Matérias-primas</button></nav>
+            <nav className="gx-tabs" aria-label="Catálogos"><button aria-pressed={view === 'products'} onClick={() => setView('products')}>Produtos</button><button aria-pressed={view === 'materials'} onClick={() => setView('materials')}>Matérias-primas</button></nav>
             <p className="staff-lead">{view === 'products' ? 'Cadastre e revise os produtos: foto, nome, descrição e preço. Arraste os cartões e clique em “Salvar ordem” para organizar a vitrine.' : 'Cadastre e revise matérias-primas, fornecedores, categorias, descrições e imagens. As alterações aparecem na página pública após salvar.'}</p>
             {view === 'products' ? api && <AdminProducts api={api} /> : materialApi && <AdminMaterials api={materialApi} />}
         </div>

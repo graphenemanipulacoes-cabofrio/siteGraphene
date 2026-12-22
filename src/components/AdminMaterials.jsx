@@ -7,6 +7,7 @@ import { validateProductImage } from '../lib/productsApi';
 import { PRESCRIPTION_PAGES_ENABLED } from '../data/publicChannels';
 import MaterialThumbnail from './MaterialThumbnail';
 import '../styles/materials.css';
+import '../styles/admin-materials.css';
 
 function MaterialEditor({ material, categories, api, onClose, onSaved }) {
     const [form, setForm] = useState({ name: '', lab: '', category: '', headline: '', description: '', ...material, tags: (material.tags || []).join(', ') });
@@ -58,7 +59,7 @@ function MaterialEditor({ material, categories, api, onClose, onSaved }) {
     };
     return <dialog ref={dialog} className="materials-editor" aria-labelledby="material-editor-title" onCancel={event => { event.preventDefault(); if (!busy.current) onClose(); }}>
         <form onSubmit={submit}>
-            <header><div><span>CATÁLOGO DE MATÉRIAS-PRIMAS</span><h2 id="material-editor-title">{material.id ? 'Editar matéria-prima' : 'Nova matéria-prima'}</h2></div><button type="button" className="rm-icon" aria-label="Fechar edição" disabled={saving} onClick={onClose}><X size={20}/></button></header>
+            <header><div><h2 id="material-editor-title">{material.id ? 'Editar matéria-prima' : 'Nova matéria-prima'}</h2></div><button type="button" className="rm-icon" aria-label="Fechar edição" disabled={saving} onClick={onClose}><X size={20}/></button></header>
             <fieldset disabled={saving}>
                 <div className="materials-image-editor"><MaterialThumbnail src={preview || imageUrl} name={form.name} /><div><strong>Imagem da matéria-prima</strong><p>JPG, PNG ou WEBP · até 5 MB. Exibida em miniatura no site.</p><div className="rm-actions"><button type="button" className="rm-btn" onClick={() => fileInput.current?.click()}><Upload size={15}/> {preview || imageUrl ? 'Substituir imagem' : 'Adicionar imagem'}</button>{(preview || imageUrl) && <button type="button" className="rm-btn danger" onClick={removeImage}><Trash2 size={15}/> Remover imagem</button>}</div><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={chooseFile}/></div></div>
                 <div className="materials-fields">

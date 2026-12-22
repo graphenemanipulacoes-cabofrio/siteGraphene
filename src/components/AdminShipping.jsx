@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Truck, Gift, MapPin, Percent, Save, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import Card from './Card';
+import Button from './staff/StaffButton';
+import StaffPanel from './staff/StaffPanel';
 import { counterRequest } from '../lib/counterApi';
 import { formatZip, loadShippingConfig } from '../utils/shipping';
 import { getSession } from '../utils/security';
@@ -86,13 +87,13 @@ export default function AdminShipping({ onUnauthorized }) {
         } finally { setSaving(false); }
     };
 
-    if (!config) return <div className="ship-admin-loading"><LoaderCircle className="spin" size={20} /> Carregando regras de frete…</div>;
+    if (!config) return <div className="gx-loading"><LoaderCircle className="spin" size={20} /> Carregando regras de frete…</div>;
 
     const pctNumber = Math.max(0, Math.min(100, Number(subsidyPct) || 0));
 
     return <form className="ship-admin" onSubmit={save}>
-        {cities.length > 0 && <Card>
-            <div className="ship-admin-head"><MapPin size={20} /><div><strong>Cidades atendidas com entrega regional</strong><span>Cada cidade usa sua faixa oficial de CEP. O cliente só vê o valor ou frete grátis depois de informar o CEP — a loja não exibe comparativos entre cidades.</span></div></div>
+        {cities.length > 0 && <StaffPanel>
+            <div className="ship-admin-head"><h2>Cidades atendidas com entrega regional</h2><p>Cada cidade usa sua faixa oficial de CEP. O cliente só vê o valor ou frete grátis depois de informar o CEP: a loja não compara cidades.</p></div>
             <div className="ship-admin-table" role="table" aria-label="Frete por cidade regional">
                 <div className="ship-admin-row is-city is-head" role="row">
                     <span role="columnheader">Cidade</span>
@@ -103,46 +104,46 @@ export default function AdminShipping({ onUnauthorized }) {
                 </div>
                 {cities.map(city => <div className="ship-admin-row is-city" role="row" key={city.id}>
                     <span role="cell" className="ship-admin-zone"><strong>{city.label}</strong><small>{formatCityRanges(city.ranges)}</small></span>
-                    <span role="cell" className="ship-admin-money"><i>R$</i><input aria-label={`Frete base: ${city.label}`} type="number" min="0" max="1000" step="0.01" required value={city.price} onChange={event => updateCity(city.id, { price: event.target.value })} /></span>
-                    <span role="cell" className="ship-admin-money"><i>R$</i><input aria-label={`Frete grátis a partir de: ${city.label}`} type="number" min="0" max="100000" step="0.01" placeholder="Nunca" value={city.free_min} onChange={event => updateCity(city.id, { free_min: event.target.value })} /></span>
-                    <span role="cell"><input aria-label={`Prazo mínimo: ${city.label}`} type="number" min="0" max="90" step="1" required value={city.days_min} onChange={event => updateCity(city.id, { days_min: event.target.value })} /></span>
-                    <span role="cell"><input aria-label={`Prazo máximo: ${city.label}`} type="number" min="0" max="90" step="1" required value={city.days_max} onChange={event => updateCity(city.id, { days_max: event.target.value })} /></span>
+                    <span role="cell" data-label="Frete base"><span className="ship-admin-money"><i>R$</i><input aria-label={`Frete base: ${city.label}`} type="number" min="0" max="1000" step="0.01" required value={city.price} onChange={event => updateCity(city.id, { price: event.target.value })} /></span></span>
+                    <span role="cell" data-label="Grátis a partir de"><span className="ship-admin-money"><i>R$</i><input aria-label={`Frete grátis a partir de: ${city.label}`} type="number" min="0" max="100000" step="0.01" placeholder="Nunca" value={city.free_min} onChange={event => updateCity(city.id, { free_min: event.target.value })} /></span></span>
+                    <span role="cell" data-label="Prazo mínimo"><input aria-label={`Prazo mínimo: ${city.label}`} type="number" min="0" max="90" step="1" required value={city.days_min} onChange={event => updateCity(city.id, { days_min: event.target.value })} /></span>
+                    <span role="cell" data-label="Prazo máximo"><input aria-label={`Prazo máximo: ${city.label}`} type="number" min="0" max="90" step="1" required value={city.days_max} onChange={event => updateCity(city.id, { days_max: event.target.value })} /></span>
                 </div>)}
             </div>
             {config.origin?.address && <p className="ship-admin-note">Retirada na loja: {config.origin.address}.</p>}
-        </Card>}
+        </StaffPanel>}
 
-        <Card>
-            <div className="ship-admin-head"><Percent size={20} /><div><strong>Subsídio de frete (restante do Brasil)</strong><span>Fora das cidades regionais acima, a farmácia cobre até este percentual do valor dos produtos no frete. Se o desconto cobrir o frete inteiro, sai grátis; se faltar, o cliente paga só a diferença.</span></div></div>
+        <StaffPanel>
+            <div className="ship-admin-head"><h2>Subsídio de frete (restante do Brasil)</h2><p>Fora das cidades regionais acima, a farmácia cobre até este percentual do valor dos produtos no frete. Se o desconto cobrir o frete inteiro, sai grátis; se faltar, o cliente paga só a diferença.</p></div>
             <label className="ship-admin-field">
                 <span>Percentual do pedido coberto no frete (%)</span>
                 <span className="ship-admin-money"><i>%</i><input type="number" min="0" max="100" step="0.5" inputMode="decimal" value={subsidyPct} onChange={event => setSubsidyPct(event.target.value)} /></span>
             </label>
             <p className="ship-admin-note">{pctNumber > 0 ? `Exemplo: em um pedido de R$ 500,00, a farmácia cobre até ${money(500 * pctNumber / 100)} do frete; em R$ 1.000,00, até ${money(1000 * pctNumber / 100)}.` : 'Em 0%, o cliente fora das cidades regionais paga o frete integral da tabela abaixo.'}</p>
-        </Card>
+        </StaffPanel>
 
-        <Card>
-            <div className="ship-admin-head"><Truck size={20} /><div><strong>Preço e prazo por região (restante do Brasil)</strong><span>Calculado pelo CEP do cliente quando não pertence às cidades regionais. Prazo em dias úteis.</span></div></div>
+        <StaffPanel>
+            <div className="ship-admin-head"><h2>Preço e prazo por região (restante do Brasil)</h2><p>Calculado pelo CEP do cliente quando não pertence às cidades regionais. Prazo em dias úteis.</p></div>
             <div className="ship-admin-table" role="table" aria-label="Frete por região">
                 <div className="ship-admin-row is-head" role="row"><span role="columnheader">Região</span><span role="columnheader">Preço</span><span role="columnheader">Prazo mínimo</span><span role="columnheader">Prazo máximo</span></div>
                 {zones.map(zone => <div className="ship-admin-row" role="row" key={zone.id}>
                     <span role="cell" className="ship-admin-zone"><strong>{zone.label}</strong><small>{(zone.ufs || []).join(', ')}</small></span>
-                    <span role="cell" className="ship-admin-money"><i>R$</i><input aria-label={`Preço do frete: ${zone.label}`} type="number" min="0" max="1000" step="0.01" required value={zone.price} onChange={event => updateZone(zone.id, { price: event.target.value })} /></span>
-                    <span role="cell"><input aria-label={`Prazo mínimo: ${zone.label}`} type="number" min="0" max="90" step="1" required value={zone.days_min} onChange={event => updateZone(zone.id, { days_min: event.target.value })} /></span>
-                    <span role="cell"><input aria-label={`Prazo máximo: ${zone.label}`} type="number" min="0" max="90" step="1" required value={zone.days_max} onChange={event => updateZone(zone.id, { days_max: event.target.value })} /></span>
+                    <span role="cell" data-label="Preço"><span className="ship-admin-money"><i>R$</i><input aria-label={`Preço do frete: ${zone.label}`} type="number" min="0" max="1000" step="0.01" required value={zone.price} onChange={event => updateZone(zone.id, { price: event.target.value })} /></span></span>
+                    <span role="cell" data-label="Prazo mínimo"><input aria-label={`Prazo mínimo: ${zone.label}`} type="number" min="0" max="90" step="1" required value={zone.days_min} onChange={event => updateZone(zone.id, { days_min: event.target.value })} /></span>
+                    <span role="cell" data-label="Prazo máximo"><input aria-label={`Prazo máximo: ${zone.label}`} type="number" min="0" max="90" step="1" required value={zone.days_max} onChange={event => updateZone(zone.id, { days_max: event.target.value })} /></span>
                 </div>)}
             </div>
-        </Card>
+        </StaffPanel>
 
-        <Card>
-            <div className="ship-admin-head"><Gift size={20} /><div><strong>Frete grátis nacional (opcional)</strong><span>Deixe em branco para não exibir faixa pública global de frete grátis e usar apenas as regras por cidade e o subsídio percentual acima.</span></div></div>
+        <StaffPanel>
+            <div className="ship-admin-head"><h2>Frete grátis nacional (opcional)</h2><p>Deixe em branco para não exibir faixa pública global de frete grátis e usar apenas as regras por cidade e o subsídio percentual acima.</p></div>
             <label className="ship-admin-field ship-admin-free">
                 <span>Frete grátis nacional a partir de</span>
                 <span className="ship-admin-money"><i>R$</i><input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Sem aviso global" value={freeMin} onChange={event => setFreeMin(event.target.value)} /></span>
             </label>
             <p className="ship-admin-note">{Number(freeMin) > 0 ? `O cliente verá na loja: "Frete grátis em compras a partir de ${money(freeMin)}".` : 'Em branco: nenhuma faixa pública global é exibida.'}</p>
-        </Card>
+        </StaffPanel>
 
-        <div className="ship-admin-actions"><button type="submit" className="ship-admin-save" disabled={saving}>{saving ? <LoaderCircle className="spin" size={18} /> : <Save size={18} />} {saving ? 'Salvando…' : 'Salvar regras de frete'}</button></div>
+        <div className="ship-admin-actions"><Button type="submit" variant="primary" disabled={saving}>{saving && <LoaderCircle className="spin" size={18} aria-hidden="true" />}{saving ? 'Salvando…' : 'Salvar regras de frete'}</Button></div>
     </form>;
 }

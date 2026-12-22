@@ -1,0 +1,98 @@
+/* Pedidos do painel: lista em linhas, com o detalhe abrindo no lugar. */
+.admin-orders { display: grid; gap: 20px; min-width: 0; }
+.admin-orders .gx-note > div:first-child { flex: 1 1 320px; display: grid; gap: 2px; }
+.order-alerts-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.admin-order-list { border: 1px solid var(--gx-line); border-radius: 8px; background: var(--gx-panel); overflow: hidden; }
+.order-list-head, .order-card-summary { display: grid; grid-template-columns: 168px 138px minmax(0, 1fr) 132px 20px; align-items: center; gap: 18px; width: 100%; padding: 14px 20px; }
+.order-list-head { padding-block: 10px; border-bottom: 1px solid var(--gx-line); color: var(--gx-text-3); font-size: .82rem; }
+.order-list-head :nth-child(4) { text-align: right; }
+.admin-order-card + .admin-order-card { border-top: 1px solid var(--gx-line); }
+.order-card-summary { border: 0; background: transparent; color: var(--gx-text); font: inherit; text-align: left; cursor: pointer; }
+.order-card-summary:hover { background: rgba(239, 236, 230, .03); }
+.order-card-summary:focus-visible { outline-offset: -3px !important; }
+.order-card-summary > div { min-width: 0; }
+.order-card-summary strong, .order-card-summary small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order-card-summary strong { font-weight: 600; }
+.order-card-summary small { margin-top: 2px; color: var(--gx-text-3); }
+.order-card-summary > svg { width: 18px; color: var(--gx-text-3); }
+.order-number strong { font: 500 .9rem/1.4 var(--font-mono); }
+.order-payment { text-align: right; font-variant-numeric: tabular-nums; }
+.order-card-summary .payment-paid { color: var(--gx-ok); }
+.order-card-summary .payment-pending { color: var(--gx-warn); }
+.order-card-summary .payment-failed, .order-card-summary .payment-refunded { color: var(--gx-bad); }
+.order-cancel-badge { display: block; margin-top: 5px; color: var(--gx-bad); font-size: .78rem; font-style: normal; line-height: 1.3; }
+.order-cancel-badge.cancel-refunded { color: var(--gx-ok); }
+.order-cancel-badge.cancel-declined { color: var(--gx-text-3); }
+.admin-order-card.expanded { background: var(--gx-ink); }
+.admin-order-card.expanded .order-card-summary { background: var(--gx-petrol); }
+
+.order-detail { padding: 6px 20px 24px; }
+.order-detail > section, .order-info-grid { padding: 20px 0; border-bottom: 1px solid var(--gx-line); }
+.order-detail > section:last-child { padding-bottom: 0; border-bottom: 0; }
+.order-detail h3 { margin: 0 0 12px; font-size: .96rem; }
+.order-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.order-info-grid section { min-width: 0; padding: 0 24px; border-left: 1px solid var(--gx-line); }
+.order-info-grid section:first-child { padding-left: 0; border-left: 0; }
+.order-info-grid section:last-child { padding-right: 0; }
+.order-info-grid p { color: var(--gx-text-2); }
+.order-info-grid .gx-btn { margin-top: 14px; }
+
+.order-products > div { display: grid; grid-template-columns: minmax(0, 1fr) 120px 110px; gap: 16px; padding: 10px 0; border-top: 1px solid var(--gx-line); font-variant-numeric: tabular-nums; }
+.order-products > div:first-of-type { border-top: 0; padding-top: 0; }
+.order-products > div > :nth-child(n+2) { text-align: right; }
+.order-products > div > span:nth-child(2) { color: var(--gx-text-3); }
+.order-products > .order-products-total { grid-template-columns: 1fr auto; padding-top: 14px; border-top-color: var(--gx-line-strong); }
+.order-products-total strong { font: 500 1.25rem/1.2 var(--font-heading); font-variant-numeric: lining-nums tabular-nums; }
+
+.order-attempts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr) 190px 140px; gap: 14px; padding: 9px 0; border-top: 1px solid var(--gx-line); color: var(--gx-text-2); font-size: .9rem; }
+.order-attempts > div:first-of-type { border-top: 0; padding-top: 0; }
+.order-attempts small { color: var(--gx-text-3); text-align: right; }
+.attempt-approved { color: var(--gx-ok); }
+.attempt-rejected, .attempt-cancelled, .attempt-error, .attempt-charged_back { color: var(--gx-bad); }
+.attempt-in_process, .attempt-in_mediation { color: var(--gx-warn); }
+
+.logistics-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 18px; }
+.logistics-grid .span-2 { grid-column: span 2; }
+.logistics-grid .span-3 { grid-column: 1 / -1; }
+.logistics-actions, .refund-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.refund-actions.is-start { justify-content: flex-start; }
+.refund-hint { color: var(--gx-warn); font-size: .86rem; line-height: 1.45; }
+
+.order-detail > section.refund-panel, .order-detail > section.order-cancel-request { margin: 20px 0 0; padding: 18px 20px; border: 1px solid var(--gx-line); border-left: 3px solid #C8544A; border-radius: 6px; background: var(--gx-bad-bg); }
+.order-detail > section.order-cancel-request.cancel-refunded, .order-detail > section.order-cancel-request.cancel-declined { border-left-color: var(--gx-line-strong); background: var(--gx-panel); }
+.refund-panel, .order-cancel-request { display: grid; gap: 12px; }
+.refund-panel h3, .order-cancel-request h3 { margin: 0; }
+.refund-panel p, .order-cancel-request p { color: var(--gx-text-2); line-height: 1.6; }
+.order-cancel-request .gx-facts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; }
+.order-cancel-request .gx-facts > div { grid-template-columns: 1fr; gap: 1px; }
+.order-cancel-request .gx-facts dd { text-align: left; }
+.refund-check { display: flex; align-items: flex-start; gap: 10px; }
+.refund-actions { margin-top: 0; }
+
+@media (max-width: 1180px) {
+  .order-info-grid { grid-template-columns: 1fr 1fr; gap: 22px 0; }
+  .order-info-grid section:nth-child(2) { padding-right: 0; }
+  .order-info-grid section:last-child { grid-column: 1 / -1; padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--gx-line); }
+}
+@media (max-width: 860px) {
+  .order-list-head { display: none; }
+  .order-card-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 15px 16px; }
+  .order-card-summary > .order-state { grid-column: 1; grid-row: 1; }
+  .order-card-summary > .order-payment { grid-column: 2; grid-row: 1 / span 2; }
+  .order-card-summary > .order-client { grid-column: 1; grid-row: 2; }
+  .order-card-summary > .order-number { grid-column: 1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--gx-text-3); }
+  .order-card-summary > svg { grid-column: 2; grid-row: 3; justify-self: end; }
+  .order-detail { padding: 4px 16px 20px; }
+  .order-info-grid { grid-template-columns: 1fr; gap: 0; }
+  .order-info-grid section, .order-info-grid section:last-child { padding: 18px 0; border-left: 0; border-top: 1px solid var(--gx-line); }
+  .order-info-grid section:first-child { padding-top: 0; border-top: 0; }
+  .order-info-grid section:last-child { padding-bottom: 0; }
+  .logistics-grid { grid-template-columns: 1fr; }
+  .logistics-grid .span-2, .logistics-grid .span-3 { grid-column: auto; }
+  .order-products > div:not(.order-products-total) { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; }
+  .order-products > div:not(.order-products-total) > span:nth-child(2) { grid-column: 1; grid-row: 2; text-align: left; font-size: .86rem; }
+  .order-attempts > div { grid-template-columns: 1fr auto; gap: 2px 14px; }
+  .order-attempts small { text-align: left; }
+  .logistics-actions .gx-btn, .refund-actions .gx-btn { flex: 1 1 100%; }
+}

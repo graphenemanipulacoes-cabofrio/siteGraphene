@@ -1,4 +1,3 @@
-import { CalendarClock, Target, Video } from 'lucide-react';
 import { PARTNER_STATUS_LABELS } from '../utils/partnerResults';
 import '../styles/partnerResults.css';
 
@@ -19,7 +18,7 @@ export default function PartnerGoalCard({ goal }) {
     const commissionOnly = goal.phase === 'commission_only';
     return <section className="pr-goal-card" aria-labelledby="partner-goal-title">
         <div className="pr-goal-head">
-            <div><h2 id="partner-goal-title"><Target size={18} aria-hidden="true" /> Sua parceria este mês</h2><p>{messages[goal.status]}</p></div>
+            <div><h2 id="partner-goal-title">Sua parceria este mês</h2><p>{messages[goal.status]}</p></div>
             <span className={`pr-status is-${goal.status}`}>{PARTNER_STATUS_LABELS[goal.status]}</span>
         </div>
         <div className="pr-goal-progress">
@@ -27,9 +26,9 @@ export default function PartnerGoalCard({ goal }) {
             <small>Contam só pedidos pagos, sem frete.</small>
         </div>
         {!commissionOnly && <ul className="pr-goal-facts">
-            <li><Video size={16} aria-hidden="true" /> {goal.reels.done} de {goal.reels.required} Reels</li>
-            <li><Video size={16} aria-hidden="true" /> {goal.stories.done} de {goal.stories.required} Stories</li>
-            {goal.phase === 'test' && goal.daysLeft !== null && <li><CalendarClock size={16} aria-hidden="true" /> {goal.daysLeft} {goal.daysLeft === 1 ? 'dia restante' : 'dias restantes'} de teste</li>}
+            <li>{goal.reels.done} de {goal.reels.required} Reels</li>
+            <li>{goal.stories.done} de {goal.stories.required} Stories</li>
+            {goal.phase === 'test' && goal.daysLeft !== null && <li>{goal.daysLeft} {goal.daysLeft === 1 ? 'dia restante' : 'dias restantes'} de teste</li>}
         </ul>}
     </section>;
 }

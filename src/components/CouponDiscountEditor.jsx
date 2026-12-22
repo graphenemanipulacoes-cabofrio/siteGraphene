@@ -85,14 +85,14 @@ export default function CouponDiscountEditor({ coupon, onCouponChange, onUnautho
 
     return <div className="coupon-editor">
         <form className="coupon-editor-general" onSubmit={saveGeneral}>
-            <label>Desconto geral do cupom {percentage ? '(%)' : '(R$ no total)'}
+            <label className="gx-field"><span>Desconto geral do cupom {percentage ? '(%)' : '(R$ no total)'}</span>
                 <input type="number" min="0.01" max={percentage ? 100 : undefined} step="0.01" value={general} onChange={event => setGeneral(event.target.value)} required />
             </label>
-            <button disabled={busy === 'general'}>{busy === 'general' ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />} Salvar</button>
+            <button className="gx-btn gx-btn-outline" disabled={busy === 'general'}>{busy === 'general' ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />} Salvar</button>
         </form>
         <div className="coupon-editor-head">
             <div><strong>Desconto especial por produto</strong><small>Deixe em branco para usar o desconto geral. {specialCount ? `${specialCount} com desconto especial.` : ''}</small></div>
-            <label className="coupon-editor-search"><Search size={15} aria-hidden="true" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar produto" aria-label="Buscar produto" /></label>
+            <label className="gx-search"><Search size={15} aria-hidden="true" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar produto" aria-label="Buscar produto" /></label>
         </div>
         {loading ? <p className="coupon-editor-empty"><LoaderCircle className="spin" size={16} /> Carregando produtos…</p> : <div className="coupon-editor-list">
             {visible.map(product => {
@@ -107,7 +107,7 @@ export default function CouponDiscountEditor({ coupon, onCouponChange, onUnautho
             })}
             {!visible.length && <p className="coupon-editor-empty">Nenhum produto encontrado.</p>}
         </div>}
-        <button type="button" className="coupon-editor-save" onClick={saveProducts} disabled={loading || busy === 'products'}>
+        <button type="button" className="gx-btn gx-btn-primary" onClick={saveProducts} disabled={loading || busy === 'products'}>
             {busy === 'products' ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />} Salvar descontos por produto
         </button>
     </div>;

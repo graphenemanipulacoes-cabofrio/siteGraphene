@@ -1,0 +1,48 @@
+/* Matérias-primas no painel. `materials.css` é dividido com a página pública /ativos:
+   aqui só valem as telas internas, por isso tudo começa em `.gx`. */
+.gx .materials-panel { color: var(--gx-text); }
+.gx .materials-toolbar { gap: 14px 24px; margin-bottom: 22px; }
+.gx .materials-toolbar > div { flex: 1 1 320px; }
+.gx .materials-toolbar h2 { margin-bottom: 4px; font-size: 1.3rem; }
+.gx .materials-toolbar p { max-width: 68ch; color: var(--gx-text-3); font-size: .9rem; }
+.gx .materials-toolbar a { color: var(--gx-blue-text); text-decoration: underline; text-underline-offset: 3px; }
+.gx .rm-btn, .gx .rm-icon { min-height: 42px; padding: 9px 14px; border: 1px solid var(--gx-line-strong); border-radius: 6px; background: transparent; color: var(--gx-text); font: 600 .88rem/1.2 var(--font-sans); }
+.gx .rm-icon { width: 42px; padding: 0; }
+.gx .rm-btn:hover:not(:disabled), .gx .rm-icon:hover:not(:disabled) { border-color: rgba(239, 236, 230, .38); background: rgba(239, 236, 230, .05); }
+.gx .rm-btn.primary { border-color: var(--gx-action); background: var(--gx-action); color: #F6F4EF; }
+.gx .rm-btn.primary:hover:not(:disabled) { border-color: var(--gx-action-hover); background: var(--gx-action-hover); }
+.gx .rm-btn.danger, .gx .rm-icon.danger { color: var(--gx-bad); }
+.gx .rm-btn:focus-visible, .gx .rm-icon:focus-visible, .gx .materials-panel input:focus-visible, .gx .materials-editor :is(input, textarea):focus-visible { outline: 2px solid var(--gx-blue); outline-offset: 2px; }
+.gx .materials-search { margin-bottom: 6px; }
+.gx .materials-search label { max-width: 460px; min-height: 44px; border-color: var(--gx-line-strong); border-radius: 6px; background: var(--gx-sunken); color: var(--gx-text-3); }
+.gx .materials-search label:focus-within { outline: 2px solid var(--gx-blue); outline-offset: 1px; }
+.gx .materials-search input { min-height: 42px; padding: 0; background: transparent; color: var(--gx-text); font-size: .94rem; }
+.gx .materials-search input:focus-visible { outline: 0; }
+.gx .materials-search > span { color: var(--gx-text-3); font-size: .86rem; }
+.gx .materials-list { border: 0; border-radius: 0; background: none; }
+.gx .materials-row { gap: 16px; padding: 14px 0; border-bottom-color: var(--gx-line); }
+.gx .material-thumbnail { border-color: var(--gx-line); border-radius: 6px; }
+.gx .materials-row h3 { font-size: .98rem; }
+.gx .materials-row p { color: var(--gx-text-2); font-size: .88rem; }
+.gx .materials-row-info > span { color: var(--gx-text-3); font-size: .84rem; }
+.gx .materials-empty { padding: 28px 0; color: var(--gx-text-3); text-align: left; }
+
+.gx .materials-editor { border-color: var(--gx-line-strong); border-radius: 10px; background: var(--gx-panel); color: var(--gx-text); box-shadow: none; }
+.gx .materials-editor::backdrop { background: rgba(5, 8, 10, .78); }
+.gx .materials-editor header { position: sticky; z-index: 2; top: 0; border-bottom-color: var(--gx-line); background: var(--gx-panel); }
+.gx .materials-editor header .rm-icon { border-color: transparent; }
+.gx .materials-editor h2 { margin: 0; font-size: 1.35rem; }
+.gx .materials-editor footer { position: sticky; z-index: 2; bottom: 0; border-top-color: var(--gx-line); background: var(--gx-panel); }
+.gx .materials-image-editor strong { font-size: .94rem; font-weight: 600; }
+.gx .materials-image-editor p, .gx .rm-note { color: var(--gx-text-3); font-size: .85rem; }
+.gx .materials-fields label { color: var(--gx-text-2); font-size: .86rem; font-weight: 500; }
+.gx .materials-fields small { color: var(--gx-text-3); font-size: .8rem; }
+.gx .materials-fields :is(input, textarea) { border-color: var(--gx-line-strong); border-radius: 6px; background: var(--gx-sunken); color: var(--gx-text); font-size: .94rem; }
+.gx .rm-error { border-color: rgba(200, 84, 74, .5); border-radius: 6px; background: var(--gx-bad-bg); color: #EDB5AE; font-size: .9rem; }
+@media (max-width: 600px) {
+  .gx .materials-row { gap: 10px 12px; }
+  .gx .materials-row > .rm-actions { margin-left: 68px; }
+  .gx .materials-toolbar .rm-btn, .gx .materials-search label { width: 100%; max-width: none; }
+}
+/* No admin o nome da tela já está no topo. */
+.admin-container .materials-toolbar h2 { display: none; }
