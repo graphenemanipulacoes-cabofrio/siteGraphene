@@ -380,6 +380,7 @@
 
 /* Impressão sempre em tema claro, só com a ficha */
 @media print {
+  .counter-retention { display: none; }
   body { background: #fff !important; }
   .counter-root, .counter-root[data-theme="dark"] {
     --c-bg: #fff; --c-surface: #fff; --c-surface-2: #fff; --c-border: #ccc; --c-border-strong: #bbb;

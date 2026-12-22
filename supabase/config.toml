@@ -50,3 +50,8 @@ verify_jwt = false
 # Cancelamento pedido pelo cliente. The handler validates the customer JWT with auth.getUser().
 # Published from the dashboard, "Verify JWT" must also be turned off there.
 verify_jwt = false
+
+[functions.limpeza-orcamentos]
+# Rotina diária do GitHub, sem senha: só apaga o que já passou da data gravada no banco.
+# Published from the dashboard, "Verify JWT" must also be turned off there.
+verify_jwt = false

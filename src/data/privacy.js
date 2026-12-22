@@ -17,7 +17,7 @@ export const PRIVACY_SECTIONS = [
         title: 'Quem é responsável pelos seus dados',
         paragraphs: [
             `${business.legalName}, CNPJ ${business.cnpj}, nome comercial ${business.name}, com loja na ${address.street}, ${address.neighborhood}, ${address.city}/${address.region}.`,
-            'O canal para qualquer assunto de privacidade é o WhatsApp oficial, (22) 99936-1256. Comece a mensagem com “Privacidade” para facilitar o atendimento.',
+            'Quem responde pelos assuntos de privacidade é Rodrigo Medeiros, pelo WhatsApp oficial, (22) 99936-1256. Comece a mensagem com “Privacidade” para facilitar o atendimento.',
         ],
     },
     {

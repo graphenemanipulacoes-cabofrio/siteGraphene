@@ -8,6 +8,7 @@ import { currentAccountEmail, signInWithEmail, startGoogleLogin } from '../lib/a
 import { supabase } from '../lib/supabaseClient';
 import { COUNTER_SESSION_KEY, addressText, adminStaffSession, clearCounterSession, dateTime, money, paymentStatusLabels, readCounterSession, safeLink, staffRoleLabels, whatsappLink } from '../utils/counter';
 import { destroySession } from '../utils/security';
+import { becameOrder, hasRetention, retentionText } from '../utils/requestRetention';
 import '../styles/counter-page.css';
 
 const THEME_KEY = 'graphene_counter_theme';
@@ -33,7 +34,9 @@ function orderStage(order) {
     return { tone: 'wait', icon: Clock, label: 'Aguardando pagamento', hint: 'Não separar nem enviar até o pagamento ser confirmado.' };
 }
 
-const requestStage = { tone: 'wait', icon: Inbox, label: 'Orçamento para responder', hint: 'Ainda não é uma venda. Valor, pagamento e entrega precisam ser combinados com o cliente.' };
+const requestOrderStage = { tone: 'done', icon: PackageCheck, label: 'Virou pedido', hint: 'O orçamento foi fechado com o cliente. A solicitação e a receita ficam guardadas.' };
+const openRequestStage = { tone: 'wait', icon: Inbox, label: 'Orçamento para responder', hint: 'Ainda não é uma venda. Valor, pagamento e entrega precisam ser combinados com o cliente.' };
+const requestStage = request => becameOrder(request) ? requestOrderStage : openRequestStage;
 const shortId = id => String(id).slice(-8).toUpperCase();
 const itemCount = order => (order.order_items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
@@ -163,9 +166,9 @@ function OrderDetail({ order, products, onCopy }) {
     </>;
 }
 
-function RequestDetail({ request, loadFiles }) {
+function RequestDetail({ request, loadFiles, onMark, marking }) {
     return <>
-        <StageBanner stage={requestStage}/>
+        <StageBanner stage={requestStage(request)}/>
         <div className="counter-pair">
             <Block title="Cliente" icon={UserRound}>
                 <dl className="counter-fields">
@@ -184,6 +187,9 @@ function RequestDetail({ request, loadFiles }) {
             <PrescriptionFiles key={request.id} clientName={request.nome_cliente} loadFiles={loadFiles}/>
             <p className="counter-muted">Clique na miniatura para ampliar ou baixar. Não encaminhe receitas para fora da equipe.</p>
         </Block>
+        {hasRetention(request) && <Block title="O cliente fechou o pedido?" icon={PackageCheck} className="counter-retention" action={<button type="button" className={`counter-button small ${becameOrder(request) ? '' : 'primary'}`} disabled={marking} onClick={() => onMark(request, !becameOrder(request))}>{becameOrder(request) ? 'Desmarcar' : 'Virou pedido'}</button>}>
+            <p className="counter-muted">{retentionText(request)}</p>
+        </Block>}
     </>;
 }
 
@@ -212,6 +218,7 @@ export default function CounterPage() {
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState('');
     const [notice, setNotice] = useState('');
+    const [marking, setMarking] = useState(false);
     const loadSequence = useRef(0);
     const detailSequence = useRef(0);
     const selectedRef = useRef(null);
@@ -319,6 +326,17 @@ export default function CounterPage() {
         try { const result = await invoke({ action: type === 'orders' ? 'order_detail' : 'request_detail', id: row.id }); if (sequence === detailSequence.current) setDetail(result); }
         catch (failure) { if (sequence === detailSequence.current) setDetailError(failure.message); }
         finally { if (sequence === detailSequence.current) setDetailLoading(false); }
+    };
+    const markRequest = async (request, isOrder) => {
+        if (!isOrder && !window.confirm(`Desmarcar? ${retentionText({ apagar_em: request.apagar_em })}`)) return;
+        setMarking(true);
+        try {
+            const { request: saved } = await invoke({ action: 'request_order', id: request.id, isOrder });
+            setDetail(current => current?.request?.id === request.id ? { ...current, request: { ...current.request, ...saved } } : current);
+            setRows(current => current.map(row => row.id === request.id ? { ...row, ...saved } : row));
+            setNotice(isOrder ? 'Marcado. A solicitação e a receita ficam guardadas.' : 'Desmarcado.');
+        } catch (failure) { setNotice(failure.message); }
+        finally { setMarking(false); }
     };
     const closeDetail = () => { selectedRef.current = null; setSelected(null); setDetail(null); detailSequence.current++; };
     const switchTab = value => {
@@ -435,7 +453,7 @@ export default function CounterPage() {
                     {loading ? <div className="counter-empty" role="status"><LoaderCircle className="counter-spin" aria-hidden="true"/>Carregando…</div>
                         : !rows.length ? <div className="counter-empty"><Search aria-hidden="true"/><h3>{error ? 'Não foi possível carregar a lista' : 'Nada por aqui'}</h3><p>{error ? 'Clique em Atualizar para tentar de novo.' : tab === 'orders' && query.status ? 'Nenhum pedido nesta fila agora. Veja “Todos” para conferir os outros.' : 'Quando chegar um novo registro, ele aparece aqui sozinho.'}</p></div>
                         : rows.map(row => {
-                            const stage = tab === 'orders' ? orderStage(row) : requestStage;
+                            const stage = tab === 'orders' ? orderStage(row) : requestStage(row);
                             const isSelected = selected?.id === row.id && selected?.type === tab;
                             const item = <button className={`counter-item tone-${stage.tone} ${isSelected ? 'selected' : ''}`} key={row.id} onClick={() => open(row)} aria-current={isSelected ? 'true' : undefined}>
                                 <span className="counter-item-top"><strong>{tab === 'orders' ? row.shipping_address?.name || row.customer_email : row.nome_cliente}</strong><time>{dateTime(row.created_at)}</time></span>
@@ -468,7 +486,7 @@ export default function CounterPage() {
                             {detailLoading ? <div className="counter-empty" role="status"><LoaderCircle className="counter-spin" aria-hidden="true"/>Abrindo ficha…</div>
                                 : detailError ? <div className="counter-error" role="alert">{detailError}<button type="button" onClick={() => open(selected, selected.type)}>Tentar de novo</button></div>
                                 : detail?.order ? <OrderDetail order={detail.order} products={detail.products || []} onCopy={copy}/>
-                                : detail?.request ? <RequestDetail request={detail.request} loadFiles={() => loadRequestFiles(detail.request.id)}/>
+                                : detail?.request ? <RequestDetail request={detail.request} loadFiles={() => loadRequestFiles(detail.request.id)} onMark={markRequest} marking={marking}/>
                                 : null}
                             <div className="counter-print-footer">Graphène · ficha interna impressa em {dateTime(new Date().toISOString())}. Não é nota fiscal nem comprovante de pagamento.</div>
                         </div>
@@ -476,7 +494,7 @@ export default function CounterPage() {
                 </section>
             </div>
 
-            <p className="counter-footer"><LockKeyhole size={14} aria-hidden="true"/>Somente consulta. A lista se atualiza sozinha a cada 30 segundos. Horário de Brasília.</p>
+            <p className="counter-footer"><LockKeyhole size={14} aria-hidden="true"/>{tab === 'orders' && 'Somente consulta. '}A lista se atualiza sozinha a cada 30 segundos. Horário de Brasília.</p>
             {notice && <div className="counter-notice" role="status">{notice}</div>}
         </main>
     </div>;

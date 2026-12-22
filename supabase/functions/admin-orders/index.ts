@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { allowedOrigin, json } from '../_shared/http.ts';
-import { ensureAuthAccount, hashToken, logAdminAction, normalizeEmail, requestIdPattern, uuidPattern, validAccountPassword, validEmail } from '../_shared/counter-security.ts';
+import { ensureAuthAccount, hashToken, logAdminAction, normalizeEmail, requestIdPattern, setRequestOrder, uuidPattern, validAccountPassword, validEmail } from '../_shared/counter-security.ts';
 import { buildPartnerReport, monthKey, todayInBrazil } from '../_shared/partner-results.ts';
 import { buildCustomerReport, customerKeyPattern } from '../_shared/customer-insights.ts';
 import { mpFetch, mpPaymentIdPattern, mpRefunder, normalizePayment } from '../_shared/mercado-pago.ts';
@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === 'list_requests') {
       const { data, error } = await admin.from('solicitacoes')
-        .select('id,created_at,nome_cliente,whatsapp,arquivo_url,status,observacoes')
+        .select('id,created_at,nome_cliente,whatsapp,arquivo_url,status,observacoes,virou_pedido_em,apagar_em')
         .order('created_at', { ascending: false }).limit(300);
       if (error) return json({ error: 'unable_to_load_requests' }, 500, origin);
       return json({ requests: data || [] }, 200, origin);
@@ -144,6 +144,13 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from('solicitacoes').update({ status }).eq('id', requestId).select('id,status').maybeSingle();
       if (error || !data) return json({ error: 'unable_to_update_request' }, 500, origin);
       return json({ request: data }, 200, origin);
+    }
+
+    if (body.action === 'request_order') {
+      const requestId = clean(String(body.requestId ?? ''), 18);
+      if (!requestIdPattern.test(requestId) || typeof body.isOrder !== 'boolean') return json({ error: 'invalid_request_update' }, 400, origin);
+      const request = await setRequestOrder(admin, requestId, body.isOrder, session.admin_username);
+      return request ? json({ request }, 200, origin) : json({ error: 'unable_to_update_request' }, 500, origin);
     }
 
     if (body.action === 'delete_request') {

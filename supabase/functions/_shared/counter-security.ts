@@ -53,6 +53,17 @@ export async function logAdminAction(db: any, actor: string, action: string, tar
   const { error } = await db.from('admin_audit_log').insert({ actor, action, target: target == null ? null : String(target).slice(0, 200), details });
   if (error) console.error('admin_audit_failed', action);
 }
+// Orçamento marcado como "virou pedido" fica guardado (a receita de uma fórmula preparada tem prazo próprio na
+// RDC Anvisa 67/2007). Os outros são apagados pela função limpeza-orcamentos na data apagar_em.
+// deno-lint-ignore no-explicit-any
+export async function setRequestOrder(db: any, id: string, isOrder: boolean, actor: string) {
+  const { data, error } = await db.from('solicitacoes')
+    .update({ virou_pedido_em: isOrder ? new Date().toISOString() : null, virou_pedido_por: isOrder ? actor : null })
+    .eq('id', id).select('id,virou_pedido_em,apagar_em').maybeSingle();
+  if (error || !data) return null;
+  await logAdminAction(db, actor, isOrder ? 'request_is_order' : 'request_not_order', id);
+  return data;
+}
 // deno-lint-ignore no-explicit-any
 export async function isAdminEmail(db: any, email: string) {
   if (!email) return false;

@@ -12,16 +12,18 @@ const order = {
   admin_notes: 'Ficha fictícia para conferir legibilidade e impressão. Não enviar e não emitir nota fiscal.',
   order_items: [{ id: 'demo-item', product_id: 1, product_name: 'Produto de demonstração · 60 cápsulas', unit_price: 90, quantity: 2 }],
 };
-const request = { id: 1, nome_cliente: 'Solicitação fictícia', whatsapp: '', status: 'active', created_at: '2026-10-08T15:00:00Z', observacoes: 'Conteúdo de demonstração. Nenhum documento de saúde real foi utilizado.' };
+const request = { apagar_em: '2027-04-08T15:00:00Z', virou_pedido_em: null, id: 1, nome_cliente: 'Solicitação fictícia', whatsapp: '', status: 'active', created_at: '2026-10-08T15:00:00Z', observacoes: 'Conteúdo de demonstração. Nenhum documento de saúde real foi utilizado.' };
 const source = `
 const order = ${JSON.stringify(order)};
 const request = ${JSON.stringify(request)};
+export async function enterStaffArea() { throw new Error('Demonstração: entrada real não disponível aqui.'); }
 export async function counterRequest(body) {
   if (body.action === 'summary') return {preparation:1, shipped:0, requests:1};
   if (body.action === 'list_orders') return {rows:[order],total:1};
   if (body.action === 'order_detail') return {order,products:[{id:1,name:'Produto de demonstração',description:'Descrição fictícia para consulta visual.'}]};
   if (body.action === 'list_requests') return {rows:[request],total:1};
   if (body.action === 'request_detail') return {request,files:[]};
+  if (body.action === 'request_order') { request.virou_pedido_em = body.isOrder ? new Date().toISOString() : null; return {request:{id:request.id,virou_pedido_em:request.virou_pedido_em,apagar_em:request.apagar_em}}; }
   if (body.action === 'logout') return {ok:true};
   throw new Error('Servidor de demonstração; autenticação real não disponível aqui.');
 }`;

@@ -19,6 +19,7 @@ import { attachAdminApp, hideInstallCard, installCardHidden, useAdminInstall } f
 import PasswordField from '../components/PasswordField';
 import PrescriptionFiles from '../components/PrescriptionFiles';
 import { hasAttachments } from '../utils/prescriptionFiles';
+import { becameOrder, deletesSoon, hasRetention, retentionText } from '../utils/requestRetention';
 import { whatsappLink } from '../utils/counter';
 import { getSession, destroySession } from '../utils/security';
 import { ensureAdminSession } from '../lib/accountAuth';
@@ -31,7 +32,7 @@ const auditLabels = {
     create_recipient: 'Criou recebedor', update_recipient: 'Alterou recebedor', settle_recipient_commissions: 'Registrou repasse',
     create_coupon: 'Criou cupom', toggle_coupon: 'Ativou ou pausou cupom', update_coupon_discount: 'Alterou desconto do cupom', save_product_discounts: 'Alterou desconto por produto',
     add_partner_product_credit: 'Concedeu crédito de produtos', record_partner_product_usage: 'Registrou uso de crédito', delete_partner_credit_entry: 'Apagou lançamento de crédito',
-    update_request_status: 'Moveu solicitação', delete_request: 'Excluiu solicitação', update: 'Atualizou pedido',
+    update_request_status: 'Moveu solicitação', delete_request: 'Excluiu solicitação', request_is_order: 'Marcou que o orçamento virou pedido', request_not_order: 'Desmarcou o orçamento que tinha virado pedido', auto_delete_request: 'Apagou orçamento vencido', update: 'Atualizou pedido',
     product_active: 'Tirou ou colocou produto no site', refund_order: 'Estornou pagamento',
     refund_failed: 'Estorno recusado pelo Mercado Pago', refund_extra_payment: 'Estornou pagamento extra', reconcile_order: 'Conferiu pedido no Mercado Pago',
     save_cost_settings: 'Confirmou custos das parcerias', save_product_cost: 'Alterou custo de produto',
@@ -40,6 +41,7 @@ const auditLabels = {
 
 const Admin = () => {
     const [requests, setRequests] = useState([]);
+    const [onlySoon, setOnlySoon] = useState(false);
     const [expandedId, setExpandedId] = useState(null);
     const [view, setView] = useState(localStorage.getItem('admin_view') || 'active');
     const [admins, setAdmins] = useState([]);
@@ -232,6 +234,18 @@ const Admin = () => {
         }
     };
 
+    const markOrder = async (request, isOrder) => {
+        if (!isOrder && !confirm(`Desmarcar? ${retentionText({ apagar_em: request.apagar_em })}`)) return;
+        try {
+            const { request: saved } = await invokeAdmin({ action: 'request_order', requestId: request.id, isOrder });
+            setRequests(prev => prev.map(req => req.id === request.id ? { ...req, ...saved } : req));
+            toast.success(isOrder ? 'Marcado: a solicitação e a receita ficam guardadas.' : 'Desmarcado.');
+        } catch (error) {
+            console.error('Error marking request:', error);
+            toast.error('Não foi possível salvar. Tente de novo.');
+        }
+    };
+
     const deleteForever = async (id) => {
         if (!confirm('Tem certeza? Isso apagará a solicitação e os arquivos permanentemente.')) return;
 
@@ -302,6 +316,10 @@ const Admin = () => {
         navigate('/login');
     }, [navigate]);
 
+    // Orçamentos a até 30 dias da exclusão automática, para a equipe conferir antes.
+    const soonRequests = view === 'active' ? requests.filter(req => deletesSoon(req)) : [];
+    const shownRequests = onlySoon && soonRequests.length ? soonRequests : requests;
+
     return (
         <div className="admin-container">
             <style>{`
@@ -364,6 +382,15 @@ const Admin = () => {
                 .admin-request-row { border-bottom:1px solid rgba(203,213,225,.08)!important; padding:0!important; transition:background .18s ease; }
                 .admin-request-row:last-child { border-bottom:0!important; }
                 .admin-request-row:hover { background:rgba(255,255,255,.024); }
+                .admin-request-retention,.admin-request-soon { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; font-size:.82rem; color:#9fb0c3; }
+                .admin-request-retention { padding:0 1rem .9rem; }
+                .admin-request-retention .is-order { color:#7fe0b0; }
+                .admin-request-retention .is-soon { color:#ffc56b; }
+                .admin-request-soon { margin:14px 0 6px; padding:12px 14px; border:1px solid rgba(255,197,107,.35); border-radius:10px; background:rgba(255,197,107,.07); color:#e8d3ac; }
+                .admin-request-soon strong { color:#ffc56b; }
+                .admin-request-soon span { flex:1 1 260px; }
+                .admin-request-retention button,.admin-request-soon button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:7px 12px; border:1px solid rgba(103,220,243,.28); border-radius:8px; background:rgba(34,199,232,.06); color:#a9eaf4; font:inherit; font-weight:700; cursor:pointer; }
+                .admin-request-retention button:hover,.admin-request-soon button:hover { border-color:rgba(103,220,243,.55); color:#fff; }
                 .admin-settings-stack { display:grid!important; max-width:900px; gap:18px!important; }
                 .admin-admin-form { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px!important; align-items:end!important; }
                 .admin-admin-field { min-width:0; }
@@ -677,13 +704,19 @@ const Admin = () => {
                         {/* List */}
                         <Card>
                             <div className="admin-section-heading"><strong>{view === 'active' ? 'Solicitações recebidas' : 'Itens na lixeira'}</strong><span>{requests.length} {requests.length === 1 ? 'registro' : 'registros'}</span></div>
+                            {soonRequests.length > 0 && (
+                                <div className="admin-request-soon">
+                                    <span><strong>{soonRequests.length} {soonRequests.length === 1 ? 'orçamento será apagado' : 'orçamentos serão apagados'} nos próximos 30 dias.</strong> Marque “Virou pedido” nos que viraram venda, para guardar a receita.</span>
+                                    <button type="button" onClick={() => setOnlySoon(value => !value)}>{onlySoon ? 'Ver todos' : 'Ver só esses'}</button>
+                                </div>
+                            )}
                             <ul className="admin-request-list" style={{ listStyle: 'none' }}>
                                 {requests.length === 0 ? (
                                     <p style={{ padding: '1rem', opacity: 0.7 }}>
                                         {view === 'active' ? 'Nenhuma solicitação encontrada.' : 'Lixeira vazia.'}
                                     </p>
                                 ) : (
-                                    requests.map(req => (
+                                    shownRequests.map(req => (
                                     <li key={req.id} className="admin-request-row" style={{ display: 'flex', flexDirection: 'column' }}>
                                             <div className="request-item-header" style={{ display: 'flex', justifyContent: 'space-between', padding: '1rem', alignItems: 'center', gap: '1rem' }}>
                                                 <div style={{ flex: 1 }}>
@@ -727,6 +760,13 @@ const Admin = () => {
                                                     )}
                                                 </div>
                                             </div>
+
+                                            {hasRetention(req) && (
+                                                <div className="admin-request-retention">
+                                                    <span className={becameOrder(req) ? 'is-order' : deletesSoon(req) ? 'is-soon' : ''}>{retentionText(req)}</span>
+                                                    <button type="button" onClick={() => markOrder(req, !becameOrder(req))}>{becameOrder(req) ? 'Desmarcar' : <><PackageCheck size={15} aria-hidden="true" /> Virou pedido</>}</button>
+                                                </div>
+                                            )}
 
                                             {hasAttachments(req.arquivo_url) && (
                                                 <div style={{ padding: '0 1rem 1rem' }}>

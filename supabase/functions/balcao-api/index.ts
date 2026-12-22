@@ -1,13 +1,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { allowedOrigin, json } from '../_shared/http.ts';
-import { authAccount, ensureAuthAccount, hashToken, isAdminEmail, issueAdminSession, logAdminAction, newToken, normalizeEmail, validEmail, validAccountPassword, orderStatuses, paymentStatuses, uuidPattern, requestIdPattern, prescriptionReferences, prescriptionLocation } from '../_shared/counter-security.ts';
+import { authAccount, ensureAuthAccount, hashToken, isAdminEmail, issueAdminSession, logAdminAction, newToken, normalizeEmail, validEmail, validAccountPassword, orderStatuses, paymentStatuses, uuidPattern, requestIdPattern, prescriptionReferences, prescriptionLocation, setRequestOrder } from '../_shared/counter-security.ts';
 
 const text = (value: unknown, limit = 120) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const accountFields = 'id,email,username,display_name,role,is_active,created_at,updated_at';
 const orderFields = 'id,customer_email,customer_document,shipping_address,subtotal,shipping_amount,total,discount_code,discount_amount,status,payment_status,payment_reference,payment_method,paid_at,carrier,tracking_code,invoice_number,invoice_url,admin_notes,shipped_at,delivered_at,created_at,updated_at,order_items(id,product_id,product_name,unit_price,quantity,variant)';
-const requestFields = 'id,created_at,nome_cliente,whatsapp,status,observacoes';
+const requestFields = 'id,created_at,nome_cliente,whatsapp,status,observacoes,virou_pedido_em,apagar_em';
 const adminActions = new Set(['list_accounts', 'save_account', 'revoke_account', 'delete_account']);
-const counterActions = new Set(['session', 'logout', 'summary', 'list_orders', 'order_detail', 'list_requests', 'request_detail']);
+const counterActions = new Set(['session', 'logout', 'summary', 'list_orders', 'order_detail', 'list_requests', 'request_detail', 'request_order']);
 // Cadastro de produtos: só contas do tipo farmacêutico (e administradores).
 const productActions = new Set(['products_list', 'product_save', 'product_active', 'product_delete', 'products_reorder', 'product_image_upload', 'flavor_save', 'flavor_delete']);
 const materialActions = new Set(['materials_list', 'material_save', 'material_delete', 'material_image_upload']);
@@ -390,6 +390,11 @@ Deno.serve(async (req: Request) => {
       const ids = (order.order_items || []).map(item => item.product_id).filter(Boolean);
       const { data: products } = ids.length ? await admin.from('produtos').select('id,name,description,image_url').in('id', ids) : { data: [] };
       return json({ order, products: products || [] }, 200, origin);
+    }
+    if (action === 'request_order') {
+      if (!requestIdPattern.test(String(body.id)) || typeof body.isOrder !== 'boolean') return json({ error: 'invalid_id' }, 400, origin);
+      const request = await setRequestOrder(admin, String(body.id), body.isOrder, account.username);
+      return request ? json({ request }, 200, origin) : json({ error: 'not_found' }, 404, origin);
     }
     if (action === 'request_detail') {
       if (!requestIdPattern.test(String(body.id))) return json({ error: 'invalid_id' }, 400, origin);
