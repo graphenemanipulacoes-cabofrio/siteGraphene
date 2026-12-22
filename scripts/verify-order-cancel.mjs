@@ -17,7 +17,7 @@ const { cancellationAlertItems, cancellationAlertText, diffNewPaidOrders } = awa
 await vite.close();
 
 const day = 86_400_000;
-const now = Date.parse('2026-12-10T12:00:00.000Z');
+const now = Date.now(); // A função order-cancel usa o relógio real: data fixa faz o teste vencer em 7 dias.
 const ago = days => new Date(now - days * day).toISOString();
 
 // ---- Regras da tela ----
