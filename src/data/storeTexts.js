@@ -6,7 +6,7 @@ export const PURCHASE_STEPS = [
     'Entre ou crie uma conta para continuar.',
     'Informe os dados do destinatário e o endereço de entrega.',
     'Revise os produtos, descontos aplicáveis, entrega e total antes de prosseguir.',
-    'Finalize o pagamento no ambiente do Mercado Pago.',
+    'Pague com Pix ou cartão de crédito, com processamento do Mercado Pago.',
 ];
 
 export const RETURN_POLICY = [

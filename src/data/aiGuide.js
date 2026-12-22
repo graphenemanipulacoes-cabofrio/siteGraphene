@@ -36,7 +36,7 @@ export const SERVICE_AREAS = [
 export const PURCHASE_FAQS = [
     {
         question: 'Como comprar online na Graphène Manipulações?',
-        answer: 'Escolha os produtos no catálogo (/produtos), adicione ao carrinho, entre ou crie uma conta, informe o endereço de entrega para conferir valor e prazo antes de pagar e finalize por Pix ou cartão de crédito no ambiente do Mercado Pago.',
+        answer: 'Escolha os produtos no catálogo (/produtos), adicione ao carrinho, entre ou crie uma conta, informe o endereço de entrega para conferir valor e prazo antes de pagar e finalize por Pix ou cartão de crédito, com processamento do Mercado Pago.',
     },
     {
         question: 'Quais formas de pagamento são aceitas?',

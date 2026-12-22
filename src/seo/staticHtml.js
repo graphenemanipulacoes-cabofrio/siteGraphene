@@ -5,6 +5,7 @@ import { PRESCRIPTION_PAGES_ENABLED } from '../data/publicChannels.js';
 import { CITY_PAGE_PATH, CITY_PAGE_SECTIONS } from '../data/cityPage.js';
 import { PURCHASE_FAQS } from '../data/aiGuide.js';
 import { LEGAL_NOTICE, PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts.js';
+import { PRIVACY_DATE_TEXT, PRIVACY_SECTIONS } from '../data/privacy.js';
 import { GOALS, goalLabel, goalOf } from '../utils/productGoals.js';
 import { isOutOfStock, outOfStockReason } from '../utils/productAvailability.js';
 import { lightImage, resolveProductImage } from '../utils/productImages.js';
@@ -59,7 +60,7 @@ export function renderPage(shell, { title, description, canonical, robots = INDE
 const prescriptionLinks = PRESCRIPTION_PAGES_ENABLED ? '<a href="/receita">Solicitar orçamento</a><a href="/ativos">Matérias-primas</a><a href="/prescritores">Profissionais de saúde</a>' : '';
 const siteLinks = `<nav aria-label="Seções do site"><a href="/produtos">Produtos</a>${prescriptionLinks}<a href="/laboratorio">O laboratório</a><a href="/avaliacoes">Avaliações</a><a href="/parceiros">Programa de parceiros</a><a href="/sobre">Sobre a Graphène</a><a href="/farmacia-de-manipulacao-cabo-frio">Farmácia de manipulação em Cabo Frio</a><a href="/compras">Compra, pagamento e entrega</a><a href="/trocas">Trocas e devoluções</a><a href="/privacidade">Privacidade</a><a href="${WHATSAPP}">WhatsApp</a></nav>`;
 
-const paymentAndDelivery = '<section><h2>Pagamento e entrega</h2><p>O pagamento é feito no ambiente do Mercado Pago, com Pix ou cartão de crédito. Enviamos para todo o Brasil: informe o CEP para ver o valor e o prazo antes de comprar. Na Região dos Lagos, a entrega é feita por motoboy ou você pode retirar na loja.</p></section>';
+const paymentAndDelivery = '<section><h2>Pagamento e entrega</h2><p>O pagamento é por Pix ou cartão de crédito, com processamento do Mercado Pago. Enviamos para todo o Brasil: informe o CEP para ver o valor e o prazo antes de comprar. Na Região dos Lagos, a entrega é feita por motoboy ou você pode retirar na loja.</p></section>';
 
 function identitySection() {
     const { address, pharmacist, afe, hours } = business;
@@ -79,11 +80,15 @@ const pageFrame = content => `<main class="pre"><p><a href="/"><strong>Graphène
 const purchaseSteps = `<section><h2>Como comprar</h2><ol>${PURCHASE_STEPS.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>`;
 const faqSection = `<section><h2>Perguntas frequentes</h2>${PURCHASE_FAQS.map(item => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('')}</section>`;
 
+const paragraphs = (list = []) => list.map(text => `<p>${escapeHtml(text)}</p>`).join('');
+const privacySection = () => `<p>Atualizado em ${PRIVACY_DATE_TEXT}.</p>` + PRIVACY_SECTIONS.map(section => `<section><h2>${escapeHtml(section.title)}</h2>${paragraphs(section.paragraphs)}${section.items ? `<ul>${section.items.map(([label, text]) => `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(text)}</li>`).join('')}</ul>` : ''}${paragraphs(section.after)}</section>`).join('');
+
 const pageSections = {
     '/': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li>${escapeHtml(goal.label)}</li>`).join('')}</ul><p><a href="/produtos">Ver todos os produtos</a></p></section>${purchaseSteps}${paymentAndDelivery}${faqSection}`,
     '/produtos': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li><a href="/produtos?categoria=${goal.id}">${escapeHtml(goal.label)}</a></li>`).join('')}</ul></section>${purchaseSteps}${paymentAndDelivery}`,
     '/compras': () => `${purchaseSteps}${paymentAndDelivery}${faqSection}`,
     [CITY_PAGE_PATH]: () => CITY_PAGE_SECTIONS.map(section => `<section>${section.title ? `<h2>${escapeHtml(section.title)}</h2>` : ''}<p>${escapeHtml(section.text)}</p></section>`).join('') + `<p><a href="${WHATSAPP}">Enviar receita pelo WhatsApp</a></p>`,
+    '/privacidade': privacySection,
     '/trocas': () => `<section><h2>Como solicitar</h2>${RETURN_POLICY.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`,
 };
 

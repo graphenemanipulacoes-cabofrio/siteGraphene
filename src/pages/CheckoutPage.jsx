@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CreditCard, LockKeyhole, LoaderCircle, MapPin, UserRound, Check, Truck } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import StoreLayout from '../components/StoreLayout';
+import PrivacyNote from '../components/PrivacyNote';
 import PurchaseSteps from '../components/PurchaseSteps';
 import CouponPanel from '../components/CouponPanel';
 import { useCoupon } from '../context/CouponContext';
@@ -303,6 +304,7 @@ function CustomerCheckout() {
                 {(review ? Number(review.discount_amount) > 0 : coupon) && <div className="purchase-amount purchase-discount"><span>Cupom {review ? review.discount_code : coupon.code}</span><strong>− {money(review ? review.discount_amount : coupon.discountAmount)}</strong></div>}
                 <div className="purchase-amount purchase-total"><span>{review ? 'Total' : 'Total estimado'}</span><strong>{money(amount)}</strong></div>
                 {invalidPrice ? <p className="purchase-error">Revise os produtos sem preço no carrinho.</p> : review ? brick ? null : <button className="purchase-primary" onClick={proceed}><LockKeyhole size={17}/> Pagar {money(amount)} no Mercado Pago</button> : <button form="purchase-delivery" type="submit" className="purchase-primary" disabled={loading || couponChecking || !customer || !cart.length}>{loading ? <LoaderCircle className="spin" size={18}/> : <ArrowRight size={18}/>} {loading ? 'Preparando revisão…' : 'Revisar pedido'}</button>}
+                {!review && <PrivacyNote>Usamos estes dados para cobrar, emitir a nota e entregar o pedido, como explica o</PrivacyNote>}
                 <p className="purchase-hint"><LockKeyhole size={14}/> {review ? brick ? 'Pagamento processado pelo Mercado Pago, sem sair do site.' : 'Pagamento seguro pelo Mercado Pago.' : 'Você confere tudo na próxima etapa, antes de pagar.'}</p>
             </aside>
         </div>}

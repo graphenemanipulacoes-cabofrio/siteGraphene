@@ -6,6 +6,7 @@ import { business } from '../data/business';
 import { CITY_PAGE_H1, CITY_PAGE_SECTIONS } from '../data/cityPage';
 import { PURCHASE_FAQS } from '../data/aiGuide';
 import { PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts';
+import { PRIVACY_DATE_TEXT, PRIVACY_SECTIONS } from '../data/privacy';
 
 const institutionalLinks = [
     { to: '/sobre', label: 'Sobre a Graphène' },
@@ -141,7 +142,7 @@ export function PurchaseInfoPage() {
                 </section>
                 <section>
                     <h2>Pagamento</h2>
-                    <p>O checkout encaminha o cliente ao Mercado Pago. As opções disponíveis — atualmente Pix e cartão — e eventuais condições de parcelamento são apresentadas pelo provedor antes da confirmação. Os dados do cartão são informados no ambiente de pagamento, não no formulário de endereço da Graphène.</p>
+                    <p>O pagamento é por Pix ou cartão de crédito, processado pelo Mercado Pago. As condições de parcelamento aparecem antes da confirmação. Os dados do cartão são tratados pelo Mercado Pago, e a Graphène não guarda o número nem o código de segurança.</p>
                 </section>
                 <section>
                     <h2>Entrega e valores</h2>
@@ -194,42 +195,20 @@ export function PrivacyPage() {
             <InstitutionalLayout
                 eyebrow="Aviso de privacidade"
                 title="Privacidade e dados pessoais"
-                intro="Explicamos quais informações o site utiliza para conta, orçamento, atendimento e compra, e como falar com a Graphène sobre seus dados."
+                intro="Quais dados o site usa, para quê, com quem são compartilhados, por quanto tempo ficam guardados e como você exerce seus direitos."
             >
-                <p className="institutional-updated">Atualizado em 5 de novembro de 2026.</p>
+                <p className="institutional-updated">Atualizado em {PRIVACY_DATE_TEXT}.</p>
+                {PRIVACY_SECTIONS.map(section => (
+                    <section key={section.title}>
+                        <h2>{section.title}</h2>
+                        {section.paragraphs?.map(text => <p key={text}>{text}</p>)}
+                        {section.items && <ul>{section.items.map(([label, text]) => <li key={label}><strong>{label}:</strong> {text}</li>)}</ul>}
+                        {section.after?.map(text => <p key={text} className="institutional-after">{text}</p>)}
+                    </section>
+                ))}
                 <section>
-                    <h2>Quem recebe e trata os dados</h2>
-                    <p>A empresa responsável pelo tratamento das informações enviadas neste site é {business.legalName}, CNPJ {business.cnpj}, que atua com o nome comercial {business.name}. A unidade fica na {business.address.street}, {business.address.neighborhood}, {business.address.city} — {business.address.region}. Para dúvidas e solicitações relacionadas a dados pessoais, entre em contato pelo WhatsApp oficial, (22) 99936-1256.</p>
-                </section>
-                <section>
-                    <h2>Quais informações podem ser usadas</h2>
-                    <ul>
-                        <li><strong>Conta:</strong> nome e e-mail usados para criar e acessar a conta.</li>
-                        <li><strong>Compras:</strong> itens, cupom, nome do destinatário, CPF, telefone e endereço necessários para validar e entregar o pedido.</li>
-                        <li><strong>Orçamento:</strong> nome, telefone, observações e arquivos que a pessoa decidir enviar para análise da solicitação.</li>
-                        <li><strong>Parcerias:</strong> dados informados no formulário de candidatura e no acompanhamento da parceria.</li>
-                        <li><strong>Atendimento:</strong> conteúdo das mensagens que a pessoa envia pelos canais escolhidos.</li>
-                    </ul>
-                </section>
-                <section>
-                    <h2>Para que são utilizados</h2>
-                    <p>Os dados são usados para autenticar a conta, responder pedidos de orçamento, analisar solicitações encaminhadas à equipe, validar e processar pedidos, registrar pagamentos, organizar a entrega e prestar atendimento. O envio de informações deve se limitar ao necessário para a solicitação feita.</p>
-                    <p>Arquivos enviados em pedidos de orçamento podem conter dados referentes à saúde, que recebem proteção especial pela legislação. Envie documentos apenas quando forem necessários para a análise solicitada. A Graphène não deve usar esses documentos para publicidade.</p>
-                    <p>No pós-venda, a administração usa os dados de contato, o histórico de compras e o carrinho da conta para acompanhar a entrega, tirar dúvidas, entender a frequência de compra e organizar o retorno da equipe. Arquivos de orçamento ficam fora desse controle. Se não quiser receber esse contato, avise pelo WhatsApp oficial e registraremos a sua escolha.</p>
-                </section>
-                <section>
-                    <h2>Serviços envolvidos e armazenamento</h2>
-                    <p>Usamos Supabase para autenticação, banco de dados e armazenamento; o pagamento é concluído no Mercado Pago. Se você escolher entrar com Google, a autenticação também envolve esse provedor. Ao abrir o WhatsApp, a conversa passa a seguir as condições e políticas do próprio serviço. Mapas incorporados e fontes de texto também podem carregar recursos do Google.</p>
-                    <p>O carrinho é mantido no navegador e, para quem está conectado, também na conta, para que a seleção continue disponível. A sessão permite acessar a conta e acompanhar pedidos. Compartilhe apenas as informações necessárias para o atendimento.</p>
-                </section>
-                <section>
-                    <h2>Cookies e armazenamento do navegador</h2>
-                    <p>O site utiliza tecnologias necessárias ao carrinho, à sessão e às suas preferências de navegação. Atualmente, não utilizamos ferramentas de análise de audiência ou pixels de publicidade neste site. Se forem adicionadas tecnologias opcionais, este aviso e os controles de privacidade serão atualizados antes da ativação, com opções de escolha quando aplicáveis.</p>
-                </section>
-                <section>
-                    <h2>Direitos e contato</h2>
-                    <p>A pessoa pode solicitar informações sobre o tratamento, correção ou eliminação de dados, observadas as obrigações legais que possam exigir a conservação de determinados registros. Para encaminhar uma solicitação, use o canal oficial abaixo e informe o e-mail da conta ou o número do pedido, evitando enviar documentos sensíveis no primeiro contato.</p>
-                    <a className="institutional-button" href={getWhatsAppUrl('Olá! Quero fazer uma solicitação sobre meus dados pessoais no site Graphène.')} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} /> Solicitar atendimento sobre dados</a>
+                    <h2>Fazer um pedido sobre seus dados</h2>
+                    <a className="institutional-button" href={getWhatsAppUrl('Privacidade: quero fazer um pedido sobre meus dados pessoais no site da Graphène.')} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} /> Falar sobre meus dados</a>
                 </section>
             </InstitutionalLayout>
         </StoreLayout>
@@ -264,6 +243,7 @@ const institutionalStyles = `
     .institutional-document-note { margin-top: 18px; }
     .institutional-content p, .institutional-content li { color: var(--text-dim); font-size: .93rem; line-height: 1.75; }
     .institutional-content p + p { margin-top: 12px; }
+    .institutional-content .institutional-after { margin-top: 12px; }
     .institutional-content ul, .institutional-steps { padding-left: 22px; margin: 12px 0 0; }
     .institutional-content li + li { margin-top: 9px; }
     .institutional-content strong { color: var(--text-main); }

@@ -501,3 +501,7 @@ input::placeholder, textarea::placeholder {
     justify-content: center;
   }
 }
+
+/* Linha do aviso de privacidade perto do botão dos formulários (PrivacyNote). */
+p.privacy-line.privacy-line { margin: 14px 0 0; font-size: .76rem; line-height: 1.55; color: var(--purchase-muted, var(--text-muted)); }
+p.privacy-line.privacy-line a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BadgeCheck, ChevronRight, ShieldCheck, TicketPercent, WalletCards } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import PrivacyNote from '../components/PrivacyNote';
 import FloatingWhatsApp from '../components/FloatingWhatsApp';
 import { supabase } from '../lib/supabaseClient';
 import { useStore } from '../context/StoreContext';
@@ -106,6 +107,7 @@ const PartnerRegistration = () => {
             </label>
           </div>
           <button type="submit" disabled={loading}>{loading ? 'Enviando solicitação...' : <>Enviar para análise <ChevronRight size={18}/></>}</button>
+          <PrivacyNote>Usamos estes dados para analisar a candidatura e pagar as comissões. Se for aprovada, seu nome e a foto podem aparecer na página do cupom. Veja o</PrivacyNote>
         </form>}
         <p className="partner-login-note">Já é parceiro? <Link to="/parceiros/entrar">Acessar meu painel</Link></p>
       </section>

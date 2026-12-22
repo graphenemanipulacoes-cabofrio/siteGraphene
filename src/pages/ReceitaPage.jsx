@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient.ts';
 import { config, getWhatsAppUrl } from '../config';
+import { HEALTH_CONSENT_TEXT, healthConsentRecord } from '../data/privacy';
 import { toast, Toaster } from 'sonner';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -33,6 +34,7 @@ const ReceitaPage = () => {
     const [phone, setPhone] = useState('');
     const [notes, setNotes] = useState('');
     const [isDragOver, setIsDragOver] = useState(false);
+    const [consent, setConsent] = useState(false);
 
     useEffect(() => {
         return () => { files.forEach(f => { if (f.url) URL.revokeObjectURL(f.url); }); };
@@ -72,6 +74,7 @@ const ReceitaPage = () => {
         setLoading(true);
         if (!firstName.trim() || !lastName.trim() || !phone || phone.length < 14) { toast.error('Preencha nome e WhatsApp válido.'); setLoading(false); return; }
         if (!files.length && !notes.trim()) { toast.error('Anexe a prescrição ou informe os dados para análise.'); setLoading(false); return; }
+        if (!consent) { toast.error('Marque a autorização para o uso dos dados de saúde.'); setLoading(false); return; }
         try {
             const extensions = files.map(f => f.name.split('.').pop().toLowerCase());
             if (extensions.some(ext => !allowedExtensions.includes(ext))) throw new Error(intakeErrors.invalid_files);
@@ -84,9 +87,9 @@ const ReceitaPage = () => {
                     filePaths.push(upload.path);
                 }
             }
-            await intakeRequest({ action: 'submit', name: `${firstName.trim()} ${lastName.trim()}`, phone, notes: notes.trim(), paths: filePaths });
+            await intakeRequest({ action: 'submit', name: `${firstName.trim()} ${lastName.trim()}`, phone, notes: [notes.trim(), healthConsentRecord()].filter(Boolean).join('\n\n'), paths: filePaths });
             toast.success('Solicitação recebida! Nossa equipe entrará em contato pelo WhatsApp.');
-            setFiles([]); setFirstName(''); setLastName(''); setPhone(''); setNotes('');
+            setFiles([]); setFirstName(''); setLastName(''); setPhone(''); setNotes(''); setConsent(false);
         } catch (err) { console.error(err); toast.error(err.message || 'Erro no envio. Envie pelo WhatsApp.'); }
         finally { setLoading(false); }
     };
@@ -137,12 +140,14 @@ const ReceitaPage = () => {
                                     ))}</div>
                                 )}
 
-                                <div className="fg"><label>Observações (Opcional)</label><textarea rows="3" placeholder="Informações adicionais para a equipe..." value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                                <div className="fg"><label>Observações (Opcional)</label><textarea rows="3" maxLength={4500} placeholder="Informações adicionais para a equipe..." value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+
+                                <label className="consent-check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required /><span>{HEALTH_CONSENT_TEXT}</span></label>
 
                                 <button type="submit" className="btn-cta-blue form-submit" disabled={loading}>
                                     {loading ? 'Enviando...' : <><FileUp size={18} /> Solicitar análise e orçamento</>}
                                 </button>
-                                <p className="privacy-note">Os arquivos são enviados para análise da equipe. Consulte o <Link to="/privacidade">Aviso de Privacidade</Link>.</p>
+                                <p className="privacy-note">Você pode retirar a autorização quando quiser. Veja como no <Link to="/privacidade" target="_blank" rel="noopener">Aviso de Privacidade</Link>.</p>
 
                                 <div className="wa-fallback">
                                     <span>Prefere enviar direto?</span>
@@ -184,6 +189,10 @@ const ReceitaPage = () => {
                 .chip-t small { color: var(--text-muted); }
                 .chip-x { background: none; border: none; color: var(--text-muted); cursor: pointer; }
                 .chip-x:hover { color: #ef4444; }
+
+                .consent-check { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-card); border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); color: var(--text-dim); font-size: .86rem; line-height: 1.55; cursor: pointer; }
+                .consent-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--brand-blue); cursor: pointer; }
+                .consent-check:focus-within { border-color: var(--brand-blue); }
 
                 .form-submit { width: 100%; padding: 15px; font-size: 0.95rem; }
                 .privacy-note { margin: -8px 0 0; text-align: center; color: var(--text-muted); font-size: .76rem; line-height: 1.5; }

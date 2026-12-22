@@ -44,12 +44,12 @@ Ainda faltam, fora do site:
 
 ## Pendências técnicas
 
-- Revisar e migrar os anexos de prescrição antigos que ainda estão no armazenamento público, sem afetar as imagens públicas dos produtos. A atualização do Supabase e do site separa os novos anexos em armazenamento privado e restringe a leitura das solicitações ao administrador, com links temporários para os novos arquivos. Os anexos anteriores continuam acessíveis pelo fluxo legado e precisam de tratamento separado antes de aumentar o tráfego de receitas. Confirmar o fluxo completo de envio e abertura no admin com um documento fictício, nunca com dados reais de saúde em testes.
+- Receitas do formulário antigo: movidas para o armazenamento privado em 20/10/2026 (`receitas-privadas/legacy/`). Falta conferir no painel do Supabase que não sobrou nenhuma no armazenamento público `receitas`. Confirmar também o envio completo e a abertura no admin com um documento fictício, nunca com dados reais de saúde.
 - Testar uma compra completa com autorização do responsável: criação do pedido, pagamento, confirmação pelo Mercado Pago, visualização no admin, cancelamento e eventual reembolso. Nenhuma cobrança real foi feita nesta publicação.
 - Confirmar a propriedade do domínio no Google Search Console e enviar https://www.graphenemanipulacoes.com.br/sitemap.xml. Acompanhar erros e indexação; cadastrar não garante posicionamento.
 - Revisar o Perfil da Empresa no Google e corrigir diferenças de informações, se houver.
 - Antes de ativar Google Analytics, Google Ads ou pixels, configurar escolhas de privacidade para tecnologias opcionais e atualizar o aviso. Não usar dados de saúde ou documentos de prescrição para segmentar publicidade.
-- Definir prazos de guarda e exclusão dos dados e um responsável pelo atendimento às solicitações de privacidade.
+- LGPD: o aviso de 22/12/2026 (`src/data/privacy.js`) traz bases legais, fornecedores, prazos de guarda e direitos, e `/receita` pede autorização para dados de saúde. Falta: (1) nome da pessoa que responde aos pedidos de privacidade, hoje atendidos pelo WhatsApp da farmácia; (2) prazo para apagar orçamentos que não viraram pedido (sugestão: 6 meses) e a exclusão automática, que ainda não existe.
 - Pós-venda: pedir revisão jurídica do uso do histórico de compras (LGPD) e criar o consentimento para ofertas antes de enviar promoções. O aviso de privacidade já descreve o pós-venda.
 - Parcerias: informar em Admin › Resultado das parcerias › Custos o custo real dos produtos, a embalagem e o imposto. Até lá, o lucro ou prejuízo usa 35%, 3% e 8% como hipótese. Definir também percentuais, cupons, prazos de repasse e as regras de cada parceira.
 

@@ -4,6 +4,7 @@ import { Chrome, KeyRound, LoaderCircle, ShieldCheck, UserPlus } from 'lucide-re
 import { supabase } from '../lib/supabaseClient';
 import StoreLayout from '../components/StoreLayout';
 import PasswordField from '../components/PasswordField';
+import PrivacyNote from '../components/PrivacyNote';
 import { useStore } from '../context/StoreContext';
 import { currentStaffRole } from '../lib/accountAuth';
 import { isEmbeddedBrowser } from '../utils/embeddedBrowser';
@@ -131,7 +132,7 @@ const CustomerAccessPage = () => {
         {fromCheckout && <p className="access-switch">{mode === 'signup' ? 'Já tem conta?' : 'Primeira compra aqui?'} <button type="button" className="mode-switch" onClick={switchMode}>{mode === 'signup' ? 'Entrar' : 'Criar conta'}</button></p>}
         {!embedded && <>{googleButton}<div className="access-divider"><span>ou use seu e-mail</span></div></>}<form onSubmit={submit}>{mode === 'signup' && <label>Nome completo<input type="text" autoComplete="name" maxLength="120" placeholder="Seu nome completo" value={fullName} onChange={e => setFullName(e.target.value)} required /></label>}<label>E-mail<input type="email" autoComplete="email" placeholder="voce@exemplo.com" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>Senha<PasswordField autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength="10" placeholder="Mínimo de 10 caracteres" value={password} onChange={e => setPassword(e.target.value)} required />{mode === 'signup' && <span className="access-hint">Toque no olho para conferir o que digitou.</span>}</label>{error && <div className="access-alert error" role="alert">{error === 'google' ? 'Não foi possível iniciar o acesso com Google. Tente novamente.' : error}</div>}{message && <div className="access-alert success">{message}</div>}<button disabled={loading} className="access-submit">{loading ? <LoaderCircle className="spin" size={18} /> : mode === 'login' ? 'Entrar' : 'Criar conta'}</button></form>
         {embedded && <><div className="access-divider"><span>ou</span></div>{googleButton}<span className="access-hint access-embedded-note">Se o Google não abrir aqui, use seu e-mail ou abra o site no navegador do celular.</span></>}
-        {mode === 'login' && <button className="password-reset-link" onClick={resetPassword}>Esqueci minha senha</button>}{!fromCheckout && <button className="mode-switch" onClick={switchMode}>{mode === 'login' ? 'Ainda não tenho conta' : 'Já tenho uma conta'}</button>}<Link className="back-store" to="/">Voltar à loja</Link><small><ShieldCheck size={14} /> Acesso seguro gerenciado pela Graphène.</small>
+        {mode === 'login' && <button className="password-reset-link" onClick={resetPassword}>Esqueci minha senha</button>}{!fromCheckout && <button className="mode-switch" onClick={switchMode}>{mode === 'login' ? 'Ainda não tenho conta' : 'Já tenho uma conta'}</button>}<PrivacyNote>Seus dados de conta são usados como explica o</PrivacyNote><Link className="back-store" to="/">Voltar à loja</Link><small><ShieldCheck size={14} /> Acesso seguro gerenciado pela Graphène.</small>
     </div><style>{accessStyles}</style></section></StoreLayout>;
 };
 
