@@ -164,8 +164,11 @@ export class HairFiberStage {
         const top = window.scrollY;
         const place = node => node.getBoundingClientRect().top + top;
         this.stops = [...this.root.querySelectorAll('[data-scene]')]
-            .map(node => ({ at: place(node), scene: sceneFor(node.dataset.scene, this.phone), name: node.dataset.scene }))
+            .map(node => ({ at: place(node), scene: sceneFor(node.dataset.scene, this.phone), name: node.dataset.scene, pinned: node.closest('.hf-label, .hf-inside') }))
             .sort((a, b) => a.at - b.at);
+        this.stops.forEach(stop => { if (stop.pinned) Object.assign(stop, { from: place(stop.pinned), to: place(stop.pinned) + stop.pinned.offsetHeight - this.frameHeight }); });
+        const box = this.phone && this.root.querySelector('.hf-hair-box');
+        this.hair = box ? { from: place(box.closest('section')), bottom: place(box) + box.offsetHeight } : null;
         // No celular o tamanho do pote na abertura vem do espaço livre entre o título e o botão.
         const slot = this.phone && this.root.querySelector('.hf-slot');
         const opening = this.stops.find(stop => stop.name === 'hero');
@@ -181,6 +184,8 @@ export class HairFiberStage {
             kit.scene.h = Math.min(kit.scene.h, (shelf.offsetHeight / this.unit) * 0.86);
             kit.scene.y = VIEW / 2 - (inside + shelf.offsetHeight * 0.47) / this.unit;
         }
+        const film = this.root.querySelector('.hf-film');
+        this.film = film ? place(film) : Infinity;
         this.covers = [...this.root.querySelectorAll('[data-cover]')].map(node => ({ from: place(node), to: place(node) + node.offsetHeight }));
         this.stops.forEach(stop => { stop.color = new Color(stop.scene.bg); });
     }
@@ -206,9 +211,24 @@ export class HairFiberStage {
         for (const key of Object.keys(a.scene)) if (key !== 'bg') out[key] = a.scene[key] + (b.scene[key] - a.scene[key]) * t;
         out.bg = a.scene.bg;
         this.goalColor = a.color.clone().lerp(b.color, smooth(0.25, 0.75, t));
-        const name = t > 0.5 ? b.name : a.name;
+        // O texto só aparece com a cena parada: nada de letra atravessando o pote. No meio do caminho, 'indo'.
+        const stop = t > 0.5 ? b : a;
+        const opening = b.name === 'doses' && a.name !== 'doses' && t > 0.5 && t < 0.86;
+        const name = opening || !this.settled(stop) ? 'indo' : stop.name;
         if (name !== this.sceneName) { this.sceneName = name; this.root.dataset.now = name; }
         return out;
+    }
+
+    settled(stop) {
+        if (!stop.pinned) return true;
+        const y = window.scrollY;
+        return y > stop.from - this.frameHeight * 0.12 && (stop.name === 'doses' || y < stop.to + this.frameHeight * 0.05);
+    }
+
+    // Durante o filme a barra de compra sai da frente.
+    watchFilm() {
+        const on = window.scrollY + this.frameHeight * 0.92 > this.film;
+        if (on !== this.onFilm) { this.onFilm = on; this.root.toggleAttribute('data-film', on); }
     }
 
     // ---- dedo e mouse ----
@@ -297,6 +317,7 @@ export class HairFiberStage {
         this.last = stamp;
         if (document.hidden) return;
         if (this.dirty) this.measure();
+        this.watchFilm();
         if (this.covered()) { this.resting = true; return; }
         if (this.resting) { this.resting = false; this.snap = true; return; }
         this.adapt(passed);
@@ -328,7 +349,12 @@ export class HairFiberStage {
         if (this.goalColor && this.backdrop) {
             this.color.lerp(this.goalColor, follow);
             const css = `#${this.color.getHexString()}`;
-            if (css !== this.css) { this.css = css; this.backdrop.style.backgroundColor = css; }
+            if (css !== this.css) {
+                this.css = css;
+                this.backdrop.style.backgroundColor = css;
+                const [r, g, b] = [1, 3, 5].map(at => parseInt(css.slice(at, at + 2), 16));
+                this.root.style.setProperty('--fog', `rgba(${r}, ${g}, ${b}, .8)`); // fosco atrás dos textos, sempre na cor do fundo
+            }
         }
         this.entry = Math.min(1, this.entry + dt / 2.4);
         this.place(dt, Boolean(fixed));
@@ -359,7 +385,7 @@ export class HairFiberStage {
         // Entrada: o pote começa igual à foto de espera, dá uma volta inteira e o cabelo se enrola nele.
         const enter = smooth(0, 1, this.entry);
         const scale = now.h / POT_HEIGHT;
-        const ry = now.ry + spin.offset + (1 - enter) * -TURN + motion * (Math.sin(time * 0.55) * 0.09) + mouse * this.lean.x * 0.22;
+        const ry = now.ry + spin.offset + (1 - enter) * -TURN + now.sway * (motion * (Math.sin(time * 0.55) * 0.09) + mouse * this.lean.x * 0.22);
         const rx = now.rx + mouse * -this.lean.y * 0.05;
         const rz = now.rz + jolt * 0.09;
         const x = now.x * this.halfWidth;
@@ -367,6 +393,10 @@ export class HairFiberStage {
         this.kitSection ||= this.root.querySelector('[data-scene="kit"]')?.closest('section');
         const dock = this.kitSection && !fixed ? -clamp(this.kitSection.getBoundingClientRect().top / this.unit, -20, 20) * smooth(0.5, 1, now.kit) : 0;
         this.potY = now.y + dock;
+        // No celular a mecha sobe junto com as perguntas do fio e o pote vem logo abaixo delas, sem passar por trás do texto.
+        const gone = this.hair && !fixed ? window.scrollY - this.hair.from : 0;
+        this.hairRide = clamp(gone / this.unit, 0, 14);
+        if (gone > 0 && gone < this.frameHeight * 1.2) this.potY = Math.min(this.potY, VIEW / 2 - (this.hair.bottom - window.scrollY) / this.unit - 0.3 - now.h / 2);
         const y = this.potY + Math.abs(jolt) * 0.12 * scale;
 
         // Kit: um, dois ou três potes.
@@ -512,7 +542,7 @@ export class HairFiberStage {
         if (!strands.mesh.visible) return;
         u.uHang.value = clamp(now.hang);
         u.uHangAt.value.set(now.hangX * this.halfWidth, 0);
-        u.uHangTop.value = now.hangTop;
+        u.uHangTop.value = now.hangTop + this.hairRide;
         u.uHangLength.value = now.hangLength;
         u.uPot.value.copy(main.tilt.matrixWorld);
         u.uPot.value.elements[13] -= (POT_HEIGHT / 2) * main.rig.scale.y;

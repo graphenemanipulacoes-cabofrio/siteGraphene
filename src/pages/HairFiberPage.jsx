@@ -182,7 +182,7 @@ export default function HairFiberPage() {
     // Enquanto ninguém toca, as doses se apresentam sozinhas.
     useEffect(() => {
         if (!dosesOpen || touched || matches(STILL)) return undefined;
-        const timer = setInterval(() => setDose(current => (current + 1) % ACTIVES.length), 2600);
+        const timer = setInterval(() => setDose(current => (current + 1) % ACTIVES.length), 5200);
         return () => clearInterval(timer);
     }, [dosesOpen, touched]);
 
