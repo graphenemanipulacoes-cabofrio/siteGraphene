@@ -54,7 +54,8 @@ async function loadLabel(url) {
 }
 
 // Passos de economia quando os quadros atrasam: nitidez e quantidade de fios.
-const SAVING = [{ sharp: 1, hair: 1 }, { sharp: 0.84, hair: 0.72 }, { sharp: 0.7, hair: 0.52 }, { sharp: 0.58, hair: 0.4 }];
+// Economiza primeiro em fios: baixar demais a nitidez deixa o cabelo pixelado.
+const SAVING = [{ sharp: 1, hair: 1 }, { sharp: 0.92, hair: 0.7 }, { sharp: 0.84, hair: 0.5 }, { sharp: 0.74, hair: 0.36 }];
 const nextFrame = () => new Promise(resolve => { requestAnimationFrame(resolve); });
 
 export class HairFiberStage {
@@ -149,8 +150,8 @@ export class HairFiberStage {
         scene.add(this.hero.group);
         this.doses = createDoses(this.items);
         scene.add(this.doses.group);
-        const full = this.phoneFirst() ? 680 : 840;
-        this.strands = createStrands(this.quality === 'low' ? Math.round(full * 0.68) : full, 130, full);
+        const full = this.phoneFirst() ? 800 : 1000;
+        this.strands = createStrands(this.quality === 'low' ? Math.round(full * 0.62) : full, this.quality === 'low' ? 0.75 : 1, full);
         this.strands.uniforms.uMotion.value = this.still ? 0 : 1;
         scene.add(this.strands.mesh);
 
@@ -216,11 +217,12 @@ export class HairFiberStage {
     // Nitidez: a da tela, com teto de pontos desenhados (tela 4K não quadruplica o trabalho) e menos a economia em vigor.
     sharpen() {
         const { sharp, hair } = SAVING[this.saving.step];
-        const budget = this.quality === 'low' ? 2.1e6 : 3.7e6;
+        const budget = this.quality === 'low' ? 2.7e6 : 4.2e6;
         const top = Math.min(window.devicePixelRatio || 1, this.phone ? 2 : 1.5, Math.sqrt(budget / (this.width * this.height)));
-        this.ratio = Math.max(Math.min(top, this.phone ? 1.1 : 0.55), top * sharp);
+        this.ratio = Math.max(Math.min(top, this.phone ? 1.1 : 0.7), top * sharp);
         this.renderer.setDrawingBufferSize(this.width, this.height, this.ratio);
         this.strands.setShare(hair);
+        this.strands.uniforms.uHalf.value = this.height * this.ratio / 2;
     }
 
     measure() {
@@ -638,7 +640,7 @@ export class HairFiberStage {
         strands.update(dt, this.still);
         u.uWidth.value *= now.hangWide;
         u.uCurl.value *= this.phone ? 1 : 1.3;
-        u.uThick.value = 0.0052 * (this.phone ? 1 : 1.32) * strands.fuller * MathUtils.lerp(1, 1.25, u.uHang.value);
+        u.uThick.value = 0.0043 * (this.phone ? 1 : 1.25) * strands.fuller * MathUtils.lerp(1, 1.25, u.uHang.value);
     }
 
     dispose() {

@@ -1,12 +1,12 @@
 // A mecha: o desenho de fios do rótulo sai do papel. Cada fio é uma fita fina, curvada na placa de vídeo.
 import { BufferAttribute, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three';
 
-// Formato de cada fio: abertura da mecha, tamanho e quantidade de ondas, soltura e quebra do desenho.
+// Formato de cada fio: tamanho e quantidade de ondas, união em mechas, soltura, abertura, brilho, quanto as pontas se juntam e parte dos fios usada (cacho ocupa mais espaço e pede menos fios).
 export const HAIR_SHAPES = {
-    liso: { curl: 0.03, turns: 1.1, clump: 0.3, fluff: 0.0, width: 0.82, gloss: 1 },
-    ondulado: { curl: 0.17, turns: 2.7, clump: 0.5, fluff: 0.05, width: 0.84, gloss: 0 },
-    cacheado: { curl: 0.2, turns: 7, clump: 1, fluff: 0.12, width: 0.94, gloss: 0 },
-    crespo: { curl: 0.12, turns: 16, clump: 1, fluff: 0.55, width: 1.08, gloss: 0 },
+    liso: { curl: 0.03, turns: 1.1, clump: 0.16, fluff: 0.0, width: 0.74, gloss: 1, tip: 0.72, share: 1 },
+    ondulado: { curl: 0.17, turns: 2.7, clump: 0.5, fluff: 0.03, width: 0.82, gloss: 0.25, tip: 0.7, share: 1 },
+    cacheado: { curl: 0.2, turns: 7, clump: 1, fluff: 0.1, width: 0.94, gloss: 0, tip: 0.45, share: 0.76 },
+    crespo: { curl: 0.12, turns: 16, clump: 1, fluff: 0.55, width: 1.08, gloss: 0, tip: 0, share: 0.64 },
 };
 
 export const HAIR_COLORS = {
@@ -21,7 +21,9 @@ const vertexShader = /* glsl */`
     attribute float along;
     attribute float side;
     attribute vec4 seed;
-    attribute vec3 clump;
+    attribute vec4 clump;
+    attribute vec2 lock;
+    uniform float uTip, uHalf;
     uniform float uTime, uGrow, uFrom, uHang, uCurl, uTurns, uClump, uFluff, uWidth, uThick, uMotion;
     uniform vec3 uPointer;
     uniform vec2 uPush;
@@ -33,6 +35,9 @@ const vertexShader = /* glsl */`
     varying vec3 vView;
     varying float vAlong;
     varying float vShade;
+    varying float vEdge;
+    varying float vRadius;
+    varying float vCover;
 
     const float TAU = 6.2831853;
 
@@ -58,13 +63,14 @@ const vertexShader = /* glsl */`
     vec3 hang(float t) {
         float free = smoothstep(0.02, 0.9, t);
         vec2 span = vec2(uWidth, 0.5);
-        vec2 lock = clump.xy * span;
-        vec2 loose = mix(vec2(seed.x, seed.y) * span, lock + vec2(seed.x, seed.y) * mix(0.3, 0.09, uClump), uClump);
+        // As pontas se juntam em mechinhas, como cabelo de verdade, em vez de caírem soltas como cerdas.
+        vec2 own = mix(seed.xy, lock, uTip * smoothstep(0.25, 1.0, t));
+        vec2 loose = mix(own * span, clump.xy * span + own * mix(0.3, 0.09, uClump), uClump);
         loose *= mix(0.62, 1.0, smoothstep(0.0, 0.4, t)) * mix(1.0, 0.9, smoothstep(0.6, 1.0, t));
         float length = uHangLength * (0.86 + 0.14 * seed.w - 0.2 * abs(clump.x + 0.15 * seed.x));
         vec3 p = vec3(uHangAt.x + loose.x, uHangTop - t * length, uHangAt.y + loose.y);
         float phase = mix(seed.z * 0.35, clump.z * TAU + seed.z * 0.55, uClump);
-        float spin = t * uTurns * TAU + phase;
+        float spin = t * uTurns * TAU + phase + uFluff * 1.5 * sin(t * 6.0 + seed.w * TAU);
         float amplitude = uCurl * smoothstep(0.0, 0.16, t) * (0.9 + 0.2 * sin(clump.z * 9.0));
         p.x += sin(spin) * amplitude;
         p.z += cos(spin) * amplitude * mix(0.35, 1.0, uClump);
@@ -91,88 +97,151 @@ const vertexShader = /* glsl */`
     }
 
     void main() {
-        float t = mix(uFrom + seed.w * 0.07 * (1.0 - uHang), uGrow - fract(seed.w * 7.3) * mix(0.13, 0.05, uHang) * step(0.001, uGrow - 0.2), along);
+        float body = clump.w; // fios de corpo: largos e escuros, no miolo, para o fundo não aparecer entre os outros
+        float last = uGrow - fract(seed.w * 7.3) * mix(0.13, 0.05, uHang) * step(0.001, uGrow - 0.2) - body * 0.1 * uGrow;
+        float t = mix(uFrom + seed.w * 0.07 * (1.0 - uHang), max(last, uFrom), along);
         vec3 p = path(t);
-        vec3 q = path(t + 0.006);
         vec4 viewP = modelViewMatrix * vec4(p, 1.0);
-        vec4 viewQ = modelViewMatrix * vec4(q, 1.0);
+        vec4 viewQ = modelViewMatrix * vec4(path(t + 0.003), 1.0);
         vec3 tangent = normalize(viewQ.xyz - viewP.xyz);
         vec3 toEye = normalize(-viewP.xyz);
         vec3 across = normalize(cross(tangent, toEye));
-        float taper = smoothstep(0.0, 0.05, along) * smoothstep(1.0, 0.86, along);
-        viewP.xyz += across * side * uThick * (0.6 + 0.8 * seed.w) * mix(0.18, 1.0, taper);
+        float taper = smoothstep(0.0, 0.05, along) * smoothstep(1.0, mix(0.8, 0.5, body), along);
+        float thick = uThick * (0.6 + 0.8 * seed.w) * (1.0 + 0.4 * uHang * (1.0 - uClump)) * mix(1.0, 4.2, body) * mix(0.2, 1.0, taper);
+        // Borda macia: a fita ganha uma folga de cada lado e o fio mais fino que um ponto clareia em vez de virar serrilhado.
+        float dot1 = -viewP.z / (projectionMatrix[1][1] * uHalf);
+        float radius = thick / dot1;
+        vCover = min(1.0, radius / 0.5);
+        vRadius = max(radius, 0.5);
+        vEdge = side * (vRadius + 0.75);
+        viewP.xyz += across * vEdge * dot1;
         vTangent = tangent;
         vView = toEye;
         vAlong = t;
-        vShade = 0.5 + 0.62 * fract(seed.w * 13.7 + seed.z * 3.1) + 0.12 * seed.y;
-        vShade *= mix(1.0, 0.62 + 0.38 * smoothstep(-0.55, 0.35, p.z), uHang);
+        float deep = length(seed.xy); // miolo da mecha mais escuro que a superfície
+        vShade = (0.8 + 0.3 * fract(seed.w * 13.7 + seed.z * 3.1)) * (0.92 + 0.16 * clump.z);
+        vShade *= mix(0.74 + 0.3 * deep, 1.0, uHang * (1.0 - uClump));
+        vShade *= mix(1.0, 0.6 + 0.42 * smoothstep(-0.55, 0.4, p.z), uHang);
+        vShade *= 1.0 - uHang * 0.2 * smoothstep(-0.2, 1.0, (p.x - uHangAt.x) / uWidth); // luz vem da esquerda
+        vShade *= mix(1.0, 0.62, body);
         gl_Position = projectionMatrix * viewP;
     }`;
 
 const fragmentShader = /* glsl */`
-    uniform vec3 uRoot, uTip, uShine;
-    uniform float uGloss;
+    uniform vec3 uRoot, uEnds, uShine;
+    uniform float uGloss, uSolid;
     varying vec3 vTangent;
     varying vec3 vView;
     varying float vAlong;
     varying float vShade;
-    float lobe(vec3 t, vec3 light, float power) {
-        vec3 h = normalize(light + normalize(vView));
-        float d = dot(t, h);
+    varying float vEdge;
+    varying float vRadius;
+    varying float vCover;
+    float lobe(vec3 t, vec3 light, vec3 eye, float power) {
+        float d = dot(t, normalize(light + eye));
         return pow(sqrt(max(0.0, 1.0 - d * d)), power);
     }
     void main() {
+        float cover = vCover * smoothstep(vRadius + 0.75, vRadius - 0.75, abs(vEdge));
+        #ifdef SOFT
+        if (cover < 0.03 || (cover >= 0.92 && uSolid > 0.5)) discard;
+        #else
+        if (cover < 0.92) discard;
+        #endif
         vec3 t = normalize(vTangent);
+        vec3 eye = normalize(vView);
+        vec3 up = normalize(eye - t * dot(eye, t));
         vec3 key = normalize(vec3(-0.55, 0.75, 0.65));
         vec3 fill = normalize(vec3(0.8, 0.25, 0.5));
-        float lit = 0.62 + 0.38 * sqrt(max(0.0, 1.0 - pow(dot(t, key), 2.0)));
-        vec3 color = mix(uRoot, uTip, smoothstep(0.1, 0.95, vAlong)) * lit * vShade * 1.25;
-        // Faixa de brilho que atravessa a mecha lisa.
-        float band = exp(-pow((vAlong - 0.36 + (vShade - 0.8) * 0.05) * 11.0, 2.0)) + 0.5 * exp(-pow((vAlong - 0.72 + (vShade - 0.8) * 0.05) * 13.0, 2.0));
-        color += uShine * band * uGloss * 0.5 * vShade;
-        color += uShine * (lobe(t, key, 70.0) * 0.6 + lobe(t, key, 14.0) * 0.08 + lobe(t, fill, 46.0) * 0.26) * vShade;
-        gl_FragColor = vec4(color, 1.0);
+        float lit = 0.6 + 0.4 * sqrt(max(0.0, 1.0 - pow(dot(t, key), 2.0)));
+        vec3 color = mix(uRoot, uEnds, smoothstep(0.05, 0.95, vAlong)) * lit * vShade * 1.25;
+        // Dois brilhos, como no fio real: um claro na superfície e outro mais largo, da cor do cabelo.
+        float shift = (vShade - 0.85) * 0.35;
+        vec3 first = normalize(t + up * (shift - 0.06));
+        vec3 second = normalize(t + up * (shift + 0.1));
+        float band = exp(-pow((vAlong - 0.36 + (vShade - 0.8) * 0.12) * 9.0, 2.0)) + 0.45 * exp(-pow((vAlong - 0.74 + (vShade - 0.8) * 0.12) * 10.0, 2.0));
+        color += uShine * band * uGloss * 0.42 * vShade;
+        color += uShine * (lobe(first, key, eye, 60.0) * 0.42 + lobe(first, fill, eye, 44.0) * 0.18) * vShade;
+        color += mix(uEnds, uShine, 0.35) * lobe(second, key, eye, 14.0) * 0.26 * vShade;
+        // Fio largo o bastante ganha volume: borda um pouco mais escura.
+        float round = clamp(vEdge / vRadius, -1.0, 1.0);
+        color *= 1.0 - 0.28 * round * round * smoothstep(0.8, 2.0, vRadius);
+        gl_FragColor = vec4(color, cover);
         #include <colorspace_fragment>
     }`;
 
-// Uma fita só na memória, repetida para cada fio com a sua semente e a sua mecha. full: quantos fios a mecha completa tem.
-export function createStrands(count, SEGMENTS, full = count) {
-    const line = SEGMENTS + 1;
-    const along = new Float32Array(line * 2);
-    const side = new Float32Array(line * 2);
+// Quantos pedaços cada fio tem: liso pede poucos, crespo pede muitos para a curva não virar quina.
+const DETAIL = [{ turns: 2, parts: 48 }, { turns: 2.95, parts: 84 }, { turns: 4.5, parts: 128 }, { turns: 9, parts: 150 }, { turns: 99, parts: 232 }];
+
+// Uma fita só na memória, repetida para cada fio com a sua semente e a sua mecha. fine: quanto do detalhe usar. full: quantos fios a mecha completa tem.
+export function createStrands(count, fine = 1, full = count) {
+    const along = [];
+    const side = [];
     const index = [];
-    for (let i = 0; i < line; i += 1) {
-        const a = i * 2;
-        along.fill(i / SEGMENTS, a, a + 2);
-        side.set([-1, 1], a);
-        if (i < SEGMENTS) index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    const seed = new Float32Array(count * 4);
-    const clump = new Float32Array(count * 3);
+    const levels = DETAIL.map(({ turns, parts }) => {
+        const total = Math.round(parts * fine);
+        const start = index.length;
+        for (let i = 0; i <= total; i += 1) {
+            const a = along.length;
+            along.push(i / total, i / total);
+            side.push(-1, 1);
+            if (i < total) index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+        return { turns, start, size: index.length - start };
+    });
     let state = 11;
     const random = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+    const inDisc = () => { const angle = random() * Math.PI * 2; const radius = Math.sqrt(random()); return [Math.cos(angle) * radius, Math.sin(angle) * radius]; };
     const GROUPS = 25;
+    const locks = Array.from({ length: 80 }, inDisc); // onde as pontas se juntam
     const groups = Array.from({ length: GROUPS }, (_, i) => {
         const angle = i * 2.39996;
         const radius = Math.sqrt((i + 0.4) / GROUPS);
         return [Math.cos(angle) * radius, Math.sin(angle) * radius, random()];
     });
-    for (let s = 0; s < count; s += 1) {
-        const angle = random() * Math.PI * 2;
-        const radius = Math.sqrt(random());
-        seed.set([Math.cos(angle) * radius, Math.sin(angle) * radius, random(), random()], s * 4);
-        clump.set(groups[s % GROUPS], s * 3);
-    }
-    const geometry = new InstancedBufferGeometry();
-    geometry.setAttribute('along', new BufferAttribute(along, 1));
-    geometry.setAttribute('side', new BufferAttribute(side, 1));
-    geometry.setAttribute('seed', new InstancedBufferAttribute(seed, 4));
-    geometry.setAttribute('clump', new InstancedBufferAttribute(clump, 3));
-    geometry.setIndex(index);
-    geometry.instanceCount = count;
+    const hairs = Array.from({ length: count }, (_, s) => {
+        const at = groups[s % GROUPS];
+        const body = Math.floor(s / GROUPS) % 6 === 0 ? 1 : 0;
+        const place = inDisc().map(value => value * (body ? 0.6 : 1));
+        const lock = locks.reduce((best, item) => (Math.hypot(item[0] - place[0], item[1] - place[1]) < Math.hypot(best[0] - place[0], best[1] - place[1]) ? item : best));
+        return { seed: [...place, random(), random()], clump: [...at, body], lock };
+    });
+    // Duas listas dos mesmos fios. soft: todos, do fundo para a frente, com borda macia. core: o miolo que esconde o que está atrás, com os fios de corpo primeiro.
+    const shared = { along: new BufferAttribute(new Float32Array(along), 1), side: new BufferAttribute(new Float32Array(side), 1), index: new BufferAttribute(new Uint16Array(index), 1) };
+    const createList = () => {
+        const geometry = new InstancedBufferGeometry();
+        geometry.setAttribute('along', shared.along);
+        geometry.setAttribute('side', shared.side);
+        geometry.setIndex(shared.index);
+        const data = Object.entries({ seed: 4, clump: 4, lock: 2 }).map(([name, size]) => {
+            const attribute = new InstancedBufferAttribute(new Float32Array(count * size), size);
+            geometry.setAttribute(name, attribute);
+            return [name, attribute];
+        });
+        return { geometry, write(list) {
+            list.forEach((hair, i) => { for (const [name, attribute] of data) attribute.array.set(hair[name], i * attribute.itemSize); });
+            data.forEach(([, attribute]) => { attribute.needsUpdate = true; });
+        } };
+    };
+    const softList = createList();
+    const coreList = createList();
+    let shown = count;
+    let bodies = 0;
+    let hanging = false;
+    const arrange = () => {
+        const together = wanted.clump;
+        const depth = hanging
+            ? ({ seed, clump }) => seed[1] * (1 - 0.91 * together) + clump[1] * together
+            : ({ seed }) => seed[0] * (1 + 1.7 * seed[2] ** 9); // em volta do pote, quem está mais para fora está mais perto
+        const list = hairs.slice(0, shown);
+        softList.write([...list].sort((a, b) => depth(a) - depth(b)));
+        coreList.write([...list].sort((a, b) => b.clump[3] - a.clump[3]));
+        bodies = list.filter(hair => hair.clump[3]).length;
+    };
 
     const shape = { ...HAIR_SHAPES.ondulado };
     let wanted = HAIR_SHAPES.ondulado;
+    arrange();
     const colors = HAIR_COLORS.castanho.map(value => new Color(value));
     let wantedColors = HAIR_COLORS.castanho.map(value => new Color(value));
     const uniforms = {
@@ -180,20 +249,37 @@ export function createStrands(count, SEGMENTS, full = count) {
         uCurl: { value: shape.curl }, uTurns: { value: shape.turns }, uClump: { value: shape.clump }, uFluff: { value: shape.fluff }, uWidth: { value: shape.width },
         uThick: { value: 0.0062 }, uGloss: { value: 0 }, uPointer: { value: new Vector3(0, 0, 0) }, uPush: { value: new Vector2() },
         uHangAt: { value: new Vector2() }, uPot: { value: new Matrix4() }, uSpin: { value: 0 }, uHangTop: { value: 4 }, uHangLength: { value: 6 },
-        uRoot: { value: colors[0] }, uTip: { value: colors[1] }, uShine: { value: colors[2] },
+        uTip: { value: shape.tip }, uHalf: { value: 400 }, uSolid: { value: 0 },
+        uRoot: { value: colors[0] }, uEnds: { value: colors[1] }, uShine: { value: colors[2] },
     };
-    const material = new ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: DoubleSide });
-    const mesh = new Mesh(geometry, material);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 0;
+    const core = new ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: DoubleSide });
+    const softMaterial = new ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: DoubleSide, defines: { SOFT: 1 }, transparent: true, depthWrite: false });
+    const mesh = new Mesh(coreList.geometry, core);
+    const soft = new Mesh(softList.geometry, softMaterial);
+    mesh.add(soft);
+    for (const item of [mesh, soft]) item.frustumCulled = false;
+    soft.renderOrder = 6; // depois do vidro do pote (5): senão a borda dos fios da frente fica por baixo dele
+
+    // Quantos fios desenhar agora: a economia do aparelho e, com a mecha solta, o que o tipo de fio pede.
+    let slow = 1;
+    const settle = (changed = false) => {
+        const next = Math.round(count * slow * (hanging ? wanted.share : 1));
+        if (next === shown && !changed) return;
+        shown = next;
+        arrange();
+    };
 
     return {
         mesh,
         uniforms,
         fuller: 1,
         // Aparelho lento: menos fios, um pouco mais grossos, para a mecha não ficar rala.
-        setShare(share) { geometry.instanceCount = Math.round(count * share); this.fuller = (full / geometry.instanceCount) ** 0.6; },
-        setShape(name) { wanted = HAIR_SHAPES[name] || wanted; },
+        setShare(share) { slow = share; settle(); },
+        setShape(name) {
+            if (!HAIR_SHAPES[name] || HAIR_SHAPES[name] === wanted) return;
+            wanted = HAIR_SHAPES[name];
+            settle(true);
+        },
         setColor(name) { if (HAIR_COLORS[name]) wantedColors = HAIR_COLORS[name].map(value => new Color(value)); },
         // Passa de um tipo de fio para o outro aos poucos.
         update(dt, still) {
@@ -204,9 +290,23 @@ export function createStrands(count, SEGMENTS, full = count) {
             uniforms.uClump.value = shape.clump;
             uniforms.uFluff.value = shape.fluff;
             uniforms.uWidth.value = shape.width;
+            uniforms.uTip.value = shape.tip;
+            if (hanging !== uniforms.uHang.value > 0.4) {
+                hanging = !hanging;
+                settle(true);
+            }
+            this.fuller += ((full / shown) ** 0.6 - this.fuller) * k;
+            // Mecha em volta do pote: sem cachos, o detalhe de ondulado basta.
+            const level = levels.find(item => (uniforms.uHang.value > 0.001 ? shape.turns : 3) <= item.turns);
+            // Fio liso já sai na ordem certa: só os de corpo precisam de miolo. Cacho passa na frente de si mesmo: todos precisam.
+            const solid = uniforms.uHang.value > 0.4 && wanted.clump > 0.6;
+            uniforms.uSolid.value = solid ? 1 : 0;
+            coreList.geometry.instanceCount = solid ? shown : bodies;
+            softList.geometry.instanceCount = shown;
+            for (const { geometry } of [coreList, softList]) geometry.setDrawRange(level.start, level.size);
             uniforms.uGloss.value = shape.gloss * uniforms.uHang.value;
             colors.forEach((color, i) => color.lerp(wantedColors[i], k));
         },
-        dispose() { geometry.dispose(); material.dispose(); },
+        dispose() { coreList.geometry.dispose(); softList.geometry.dispose(); core.dispose(); softMaterial.dispose(); },
     };
 }
