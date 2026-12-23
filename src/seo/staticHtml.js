@@ -3,6 +3,7 @@
 import { business } from '../data/business.js';
 import { PRESCRIPTION_PAGES_ENABLED } from '../data/publicChannels.js';
 import { CITY_PAGE_PATH, CITY_PAGE_SECTIONS } from '../data/cityPage.js';
+import { ACTIVES, HAIR_FAQS, HAIR_FIBER } from '../data/hairFiber.js';
 import { PURCHASE_FAQS } from '../data/aiGuide.js';
 import { LEGAL_NOTICE, PURCHASE_STEPS, RETURN_POLICY } from '../data/storeTexts.js';
 import { PRIVACY_DATE_TEXT, PRIVACY_SECTIONS } from '../data/privacy.js';
@@ -15,7 +16,7 @@ const INDEX = 'index, follow, max-image-preview:large';
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const WHATSAPP = `https://wa.me/${business.telephone.replace(/\D/g, '')}`;
 
-const STYLE = `<style id="pre-style">.pre{box-sizing:border-box;min-height:100vh;padding:28px 20px 48px;background:#080b12;color:#dfe8ee;font:16px/1.65 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}.pre>*{max-width:880px;margin-left:auto;margin-right:auto}.pre a{color:#7fd8ea}.pre h1{margin-top:10px;margin-bottom:10px;font-size:1.9rem;line-height:1.2;color:#fff}.pre h2{margin-top:28px;margin-bottom:8px;font-size:1.05rem;color:#fff}.pre p{margin-top:0;margin-bottom:10px}.pre ul,.pre ol{margin-top:0;margin-bottom:10px;padding-left:22px}.pre nav a{display:inline-block;margin:0 16px 8px 0}.pre img{display:block;width:220px;max-width:100%;height:auto;background:#fff;border-radius:8px}.pre-note{font-size:.82rem;color:#aebdc8}</style>`;
+const STYLE = `<style id="pre-style">.pre{box-sizing:border-box;min-height:100vh;padding:28px 20px 48px;background:#080b12;color:#dfe8ee;font:16px/1.65 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}.pre>*{max-width:880px;margin-left:auto;margin-right:auto}.pre a{color:#7fd8ea}.pre h1{margin-top:10px;margin-bottom:10px;font-size:1.9rem;line-height:1.2;color:#fff}.pre h2{margin-top:28px;margin-bottom:8px;font-size:1.05rem;color:#fff}.pre p{margin-top:0;margin-bottom:10px}.pre ul,.pre ol{margin-top:0;margin-bottom:10px;padding-left:22px}.pre nav a{display:inline-block;margin:0 16px 8px 0}.pre img{display:block;width:220px;max-width:100%;height:auto;background:#fff;border-radius:8px}.pre-note{font-size:.82rem;color:#aebdc8}.pre-claro{background:#d6e6ee}.pre-claro,.pre-claro a,.pre-claro h1,.pre-claro h2,.pre-claro h3,.pre-claro p,.pre-claro .pre-note{color:#17140f}</style>`;
 
 export function escapeHtml(value) {
     return String(value ?? '').replace(/[&"<>]/g, character => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[character]);
@@ -76,18 +77,24 @@ function identitySection() {
     return `<section><h2>Identificação da empresa</h2>${lines.map(line => `<p>${line}</p>`).join('')}<p class="pre-note">${escapeHtml(LEGAL_NOTICE)}</p></section>`;
 }
 
-const pageFrame = content => `<main class="pre"><p><a href="/"><strong>Graphène Manipulações</strong></a> · Cabo Frio, RJ</p>${content}${siteLinks}${identitySection()}</main>`;
+const pageFrame = (content, light = false) => `<main class="pre${light ? ' pre-claro' : ''}"><p><a href="/"><strong>Graphène Manipulações</strong></a> · Cabo Frio, RJ</p>${content}${siteLinks}${identitySection()}</main>`;
 const purchaseSteps = `<section><h2>Como comprar</h2><ol>${PURCHASE_STEPS.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>`;
 const faqSection = `<section><h2>Perguntas frequentes</h2>${PURCHASE_FAQS.map(item => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('')}</section>`;
 
 const paragraphs = (list = []) => list.map(text => `<p>${escapeHtml(text)}</p>`).join('');
 const privacySection = () => `<p>Atualizado em ${PRIVACY_DATE_TEXT}.</p>` + PRIVACY_SECTIONS.map(section => `<section><h2>${escapeHtml(section.title)}</h2>${paragraphs(section.paragraphs)}${section.items ? `<ul>${section.items.map(([label, text]) => `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(text)}</li>`).join('')}</ul>` : ''}${paragraphs(section.after)}</section>`).join('');
 
+const hairFiberSection = () => `<p><img src="${HAIR_FIBER.image}" alt="Pote do Hair Fiber Complex" width="220" height="220"></p>`
+    + `<section><h2>Em cada cápsula</h2><ul>${ACTIVES.map(item => `<li>${escapeHtml(item.name)}: ${escapeHtml(item.dose)}</li>`).join('')}</ul></section>`
+    + `<section><h2>Modo de uso</h2><p>Duas cápsulas ao dia. O pote tem ${HAIR_FIBER.capsules} cápsulas e dura ${HAIR_FIBER.days} dias. ${escapeHtml(HAIR_FIBER.storage)}</p></section>`
+    + `<section><h2>Antes de pedir</h2>${HAIR_FAQS.map(item => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('')}<p><a href="${WHATSAPP}">Consultar o valor pelo WhatsApp</a></p></section>`;
+
 const pageSections = {
     '/': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li>${escapeHtml(goal.label)}</li>`).join('')}</ul><p><a href="/produtos">Ver todos os produtos</a></p></section>${purchaseSteps}${paymentAndDelivery}${faqSection}`,
     '/produtos': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li><a href="/produtos?categoria=${goal.id}">${escapeHtml(goal.label)}</a></li>`).join('')}</ul></section>${purchaseSteps}${paymentAndDelivery}`,
     '/compras': () => `${purchaseSteps}${paymentAndDelivery}${faqSection}`,
     [CITY_PAGE_PATH]: () => CITY_PAGE_SECTIONS.map(section => `<section>${section.title ? `<h2>${escapeHtml(section.title)}</h2>` : ''}<p>${escapeHtml(section.text)}</p></section>`).join('') + `<p><a href="${WHATSAPP}">Enviar receita pelo WhatsApp</a></p>`,
+    [HAIR_FIBER.path]: hairFiberSection,
     '/privacidade': privacySection,
     '/trocas': () => `<section><h2>Como solicitar</h2>${RETURN_POLICY.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`,
 };
@@ -96,7 +103,7 @@ export function pageBody(pathname) {
     const metadata = pageMetadata[pathname] || productMetadata;
     const heading = pathname === '/' ? 'Graphène: farmácia de manipulação com entrega em todo o Brasil' : metadata.h1 || metadata.title.split(' | ')[0];
     const intro = pathname === CITY_PAGE_PATH ? '' : `<p>${escapeHtml(metadata.description)}</p>`;
-    return pageFrame(`<h1>${escapeHtml(heading)}</h1>${intro}${pageSections[pathname]?.() || ''}`);
+    return pageFrame(`<h1>${escapeHtml(heading)}</h1>${intro}${pageSections[pathname]?.() || ''}`, pathname === HAIR_FIBER.path);
 }
 
 // Preços à venda: das quantidades com preço ou, sem quantidades, o preço do produto.

@@ -37,6 +37,8 @@ const CityPage = lazy(() => import('./pages/InstitutionalPages').then(module => 
 const ReturnsPage = lazy(() => import('./pages/InstitutionalPages').then(module => ({ default: module.ReturnsPage })));
 // Amostra da área de uma parceira, para mostrar a ela antes do cadastro real (fora do Google).
 const PartnerPreviewPage = lazy(() => import('./pages/PartnerPreviewPage'));
+// Página 3D do Hair Fiber Complex: o motor 3D só baixa nela.
+const HairFiberPage = lazy(() => import('./pages/HairFiberPage'));
 
 function App() {
   return (
@@ -63,6 +65,7 @@ function App() {
           <Route path="/parceiros/painel" element={<PartnerPortal />} />
           <Route path="/produtos" element={<ProductsPage />} />
           <Route path="/produto/:id" element={<ProductPage />} />
+          <Route path="/hair-fiber-complex" element={<HairFiberPage />} />
           <Route path="/cupom/:code" element={<CouponLandingPage />} />
           <Route path="/dracarolinefrota" element={<PartnerPreviewPage slug="dracarolinefrota" />} />
           <Route path="/qrcode" element={<QrCodePage />} />

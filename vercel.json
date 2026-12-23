@@ -30,6 +30,7 @@
         { "source": "/parceiros", "destination": "/parceiros.html" },
         { "source": "/sobre", "destination": "/sobre.html" },
         { "source": "/farmacia-de-manipulacao-cabo-frio", "destination": "/farmacia-de-manipulacao-cabo-frio.html" },
+        { "source": "/hair-fiber-complex", "destination": "/hair-fiber-complex.html" },
         { "source": "/compras", "destination": "/compras.html" },
         { "source": "/trocas", "destination": "/trocas.html" },
         { "source": "/privacidade", "destination": "/privacidade.html" },

@@ -49,6 +49,12 @@ export const pageMetadata = {
         h1: 'Farmácia de manipulação em Cabo Frio',
         description: 'GRAPHENE Farmácia de Manipulação em Cabo Frio (Rua Itajurú, 300, Centro). Fórmulas magistrais sob prescrição, atendimento pelo WhatsApp (22) 99936-1256, entrega na região e Sedex para todo o Brasil.'
     },
+    '/hair-fiber-complex': {
+        title: 'Hair Fiber Complex: dez ativos em cada cápsula | Graphène',
+        h1: 'Hair Fiber Complex',
+        description: 'Fórmula capilar manipulada pela Graphène, em Cabo Frio. 60 cápsulas com biotina, colágeno, silício orgânico, complexo B, zinco e ferro. Veja o pote em 3D.',
+        image: `${SITE_URL}/assets/hair-fiber/compartilhar.jpg`
+    },
     '/compras': {
         title: 'Compra, pagamento e entrega | Graphène',
         description: 'Veja o fluxo de compra da Graphène, as opções de pagamento no Mercado Pago e como conferir a entrega antes de pagar.'

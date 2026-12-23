@@ -81,11 +81,11 @@ export default function SeoManager() {
         } else {
             setMeta('meta[property="og:url"]', { property: 'og:url', content: canonical });
         }
-        setMeta('meta[property="og:image"]', { property: 'og:image', content: DEFAULT_IMAGE });
+        setMeta('meta[property="og:image"]', { property: 'og:image', content: metadata.image || DEFAULT_IMAGE });
         setMeta('meta[name="twitter:card"]', { name: 'twitter:card', content: 'summary_large_image' });
         setMeta('meta[name="twitter:title"]', { name: 'twitter:title', content: metadata.title });
         setMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: metadata.description });
-        setMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: DEFAULT_IMAGE });
+        setMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: metadata.image || DEFAULT_IMAGE });
         upsertJsonLd('graphene-pharmacy-schema', getBusinessStructuredData(normalizedPath));
     }, [pathname]);
 
