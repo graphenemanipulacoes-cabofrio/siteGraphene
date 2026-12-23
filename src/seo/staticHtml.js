@@ -87,7 +87,7 @@ const privacySection = () => `<p>Atualizado em ${PRIVACY_DATE_TEXT}.</p>` + PRIV
 const hairFiberSection = () => `<p><img src="${HAIR_FIBER.image}" alt="Pote do Hair Fiber Complex" width="220" height="220"></p>`
     + `<section><h2>Em cada cápsula</h2><ul>${ACTIVES.map(item => `<li>${escapeHtml(item.name)}: ${escapeHtml(item.dose)}</li>`).join('')}</ul></section>`
     + `<section><h2>Modo de uso</h2><p>Duas cápsulas ao dia. O pote tem ${HAIR_FIBER.capsules} cápsulas e dura ${HAIR_FIBER.days} dias. ${escapeHtml(HAIR_FIBER.storage)}</p></section>`
-    + `<section><h2>Antes de pedir</h2>${HAIR_FAQS.map(item => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('')}<p><a href="${WHATSAPP}">Consultar o valor pelo WhatsApp</a></p></section>`;
+    + `<section><h2>Antes de pedir</h2>${HAIR_FAQS.map(item => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('')}<p><a href="${WHATSAPP}">Falar com a farmácia pelo WhatsApp</a></p></section>`;
 
 const pageSections = {
     '/': () => `<section><h2>Categorias</h2><ul>${GOALS.map(goal => `<li>${escapeHtml(goal.label)}</li>`).join('')}</ul><p><a href="/produtos">Ver todos os produtos</a></p></section>${purchaseSteps}${paymentAndDelivery}${faqSection}`,

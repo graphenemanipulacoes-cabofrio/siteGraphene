@@ -121,6 +121,9 @@ export class HairFiberStage {
 
         this.observer = new ResizeObserver(() => { this.dirty = true; });
         this.observer.observe(this.root);
+        // O espaço do pote na compra muda quando o preço chega, sem mudar a altura da página.
+        const shelf = this.root.querySelector('.hf-kit-slot');
+        if (shelf) this.observer.observe(shelf);
         window.addEventListener('resize', this.onResize);
         this.bind();
         this.resize();

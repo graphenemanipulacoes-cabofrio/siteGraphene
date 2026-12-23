@@ -8,6 +8,7 @@ import { useCoupon } from '../context/CouponContext';
 import { couponRate, discountedPrice } from '../lib/couponsApi';
 import { productOptions, variantPrice } from '../utils/productOptions';
 import { money } from '../utils/commerce';
+import { productOutOfStock } from '../utils/productAvailability';
 import { getWhatsAppUrl } from '../config';
 import { business } from '../data/business';
 import { LEGAL_NOTICE } from '../data/storeTexts';
@@ -171,9 +172,11 @@ export default function HairFiberPage() {
     const basePrice = product ? Number(variantPrice(product, size?.id || null, null)) || 0 : 0;
     const rate = basePrice > 0 ? couponRate(coupon, product.id) : 0;
     const price = rate > 0 ? discountedPrice(basePrice, rate) : basePrice;
+    const { outOfStock, reason: stockNote } = productOutOfStock(product);
     const days = units * HAIR_FIBER.days;
     const pots = units === 1 ? '1 pote' : `${units} potes`;
     const whatsapp = getWhatsAppUrl(`Olá! Vim pela página do ${HAIR_FIBER.name} (${HAIR_FIBER.code}) e gostaria de consultar o valor para ${pots} (${days} dias).`);
+    const notify = getWhatsAppUrl(`Olá! Quero saber quando o ${HAIR_FIBER.name} (${HAIR_FIBER.code}) volta ao estoque.`);
 
     useEffect(() => { stage.current?.setHair(type, tone); }, [stage, status, type, tone]);
     useEffect(() => { stage.current?.setKit(units); }, [stage, status, units]);
@@ -349,13 +352,20 @@ export default function HairFiberPage() {
                         </div>
                         <p className="hf-until">{days} dias. Começando hoje, dura até <strong>{lastDay(units)}</strong>.</p>
                         <div className="hf-pay">
-                            {price > 0 ? (
+                            {outOfStock ? (
+                                <>
+                                    <p className="hf-pay-note">{stockNote}</p>
+                                    <a className="hf-btn" href={notify} target="_blank" rel="noopener noreferrer">Avisar quando voltar <ArrowRight size={18} aria-hidden="true" /></a>
+                                </>
+                            ) : price > 0 ? (
                                 <>
                                     <p className="hf-price">
                                         {rate > 0 && <s>{money(basePrice * units)}</s>}
                                         <strong>{money(price * units)}</strong>
+                                        {units > 1 && !rate && <span>{money(price)} cada</span>}
                                     </p>
                                     <button type="button" className="hf-btn" onClick={buy}>Comprar {pots} <ArrowRight size={18} aria-hidden="true" /></button>
+                                    <p className="hf-pay-note">Pix ou cartão de crédito. O frete aparece no carrinho, pelo seu CEP.</p>
                                 </>
                             ) : (
                                 <a className="hf-btn" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-busy={loading}>Consultar o valor no WhatsApp <ArrowRight size={18} aria-hidden="true" /></a>
