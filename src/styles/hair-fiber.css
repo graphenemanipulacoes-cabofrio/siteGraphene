@@ -271,5 +271,5 @@ html:has(.hf) body { background: transparent; }
 .hf[data-stage="off"] .hf-kit h2 { position: static; margin-bottom: 20px; }
 
 @media (prefers-reduced-motion: reduce) {
-    .hf *, .hf *::before, .hf *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+    .hf *, .hf *::before, .hf *::after { animation: none !important; transition: none !important; }
 }
