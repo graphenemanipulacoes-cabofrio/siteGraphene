@@ -93,6 +93,16 @@ function lidGeometry() {
         const d = Math.hypot(x, y, z) || 1;
         normal.setXYZ(a, x / d, y / d, z / d); normal.setXYZ(b, x / d, y / d, z / d);
     }
+    // Só a faixa canelada precisa de todos os pontos; nos anéis lisos basta um a cada dez.
+    const light = [];
+    for (let row = 0; row < rows.length - 1; row += 1) {
+        const step = rows[row][2] || rows[row + 1][2] ? 1 : 10;
+        for (let i = 0; i < around; i += step) {
+            const a = row * line + i;
+            light.push(a, a + step, a + line, a + step, a + line + step, a + line);
+        }
+    }
+    geometry.setIndex(light);
     return geometry;
 }
 

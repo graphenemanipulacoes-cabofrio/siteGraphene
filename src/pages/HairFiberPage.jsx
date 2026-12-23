@@ -41,19 +41,20 @@ function useStage(refs) {
         let gone = false;
         let current = null;
         const fail = () => { if (!gone) setStatus('off'); };
-        import('../components/hair-fiber/stage/stage').then(async ({ HairFiberStage, webglWorks }) => {
+        import('../components/hair-fiber/stage/stage').then(async ({ HairFiberStage, gpuLevel }) => {
             if (gone) return;
-            if (!webglWorks()) { fail(); return; }
             const phone = matches(PHONE);
+            const quality = gpuLevel();
+            if (!quality) { fail(); return; }
             current = new HairFiberStage({
                 canvas: refs.canvas.current,
                 root: refs.root.current,
                 ruler: refs.ruler.current,
                 backdrop: refs.backdrop.current,
-                label: `${ASSETS}/${phone ? 'rotulo-2048' : 'rotulo-3072'}.webp`,
+                label: `${ASSETS}/${phone || quality === 'low' ? 'rotulo-2048' : 'rotulo-3072'}.webp`,
                 doses: ACTIVES,
                 still: matches(STILL),
-                quality: (navigator.hardwareConcurrency || 8) <= 4 ? 'low' : 'high',
+                quality,
             });
             current.doseNodes = refs.doses.current;
             current.onReady = () => setStatus('ready');

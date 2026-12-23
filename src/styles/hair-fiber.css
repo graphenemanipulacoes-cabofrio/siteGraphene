@@ -11,7 +11,7 @@ html:has(.hf) body { background: transparent; }
     --milk: #f6f2e9;
     --honey: #f9c75b;
     --matte: #f3d9a0;
-    --fog: rgba(214, 230, 238, .8);
+    --fog: rgba(214, 230, 238, .92);
     --gold: #e2930f;
     --display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
     --side: clamp(20px, 5vw, 84px);
@@ -46,13 +46,17 @@ html:has(.hf) body { background: transparent; }
 .hf-btn:hover { background: #3a3224; }
 .hf-btn:active { transform: scale(.98); }
 
-/* Fosco atrás dos textos: tem a cor do fundo, então só aparece quando algo do 3D passa por ali */
-.hf-hair-box::before, .hf-step::before {
-    content: ""; position: absolute; z-index: -1; inset: -44px -64px -44px calc(var(--side) * -1); pointer-events: none;
-    background: var(--fog); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-    -webkit-mask: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent), linear-gradient(90deg, #000 calc(100% - 64px), transparent);
-    -webkit-mask-composite: source-in;
-    mask: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent) intersect, linear-gradient(90deg, #000 calc(100% - 64px), transparent);
+/* Fosco atrás dos textos: tem a cor do fundo, então só aparece quando algo do 3D passa por ali.
+   Só existe nas telas em que isso acontece; em tela larga o 3D fica sempre ao lado do texto.
+   Sem backdrop-filter: o desfoque seria refeito a cada quadro do 3D e trava a página. */
+@media (max-aspect-ratio: 3/2), (max-width: 1180px) {
+    .hf-hair-box::before, .hf-step::before {
+        content: ""; position: absolute; z-index: -1; inset: -44px -64px -44px calc(var(--side) * -1); pointer-events: none;
+        background: var(--fog);
+        -webkit-mask: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent), linear-gradient(90deg, #000 calc(100% - 64px), transparent);
+        -webkit-mask-composite: source-in;
+        mask: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent) intersect, linear-gradient(90deg, #000 calc(100% - 64px), transparent);
+    }
 }
 
 /* Topo */
@@ -255,7 +259,7 @@ html:has(.hf) body { background: transparent; }
 
     /* no celular o texto ocupa a largura toda e o 3D passa por trás dele */
     .hf-hero-foot::before, .hf-hair-box::before, .hf-step::before { inset: -40px calc(var(--side) * -1); -webkit-mask: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent); mask: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent); }
-    .hf-hero-foot::before { content: ""; position: absolute; z-index: -1; inset: -40px 0 -36px; pointer-events: none; background: var(--fog); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .hf-hero-foot::before { content: ""; position: absolute; z-index: -1; inset: -40px 0 -36px; pointer-events: none; background: var(--fog); }
     .hf-dose::before { content: none; }
     .hf-hero-foot { transition: opacity .3s, visibility 0s .3s; }
     .hf[data-stage="ready"]:not([data-now="hero"]) .hf-hero-foot { opacity: 0; visibility: hidden; }

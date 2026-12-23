@@ -1,7 +1,7 @@
 // Palco 3D da página: uma tela transparente fixa, dirigida pela rolagem, pelo dedo e pelos botões da página.
 import {
     AmbientLight, Color, DirectionalLight, Group, MathUtils, NeutralToneMapping, PerspectiveCamera, Quaternion,
-    Scene, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer,
+    Scene, SRGBColorSpace, Texture, TextureLoader, Vector3, WebGLRenderer,
 } from 'three';
 import { createBottle, LID_Y, POT_HEIGHT } from './bottle';
 import { createCapsules, createHeroCapsule } from './capsules';
@@ -21,12 +21,41 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const TURN = Math.PI * 2;
 
-export function webglWorks() {
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
+const MODEST = /intel(?!.*\barc\b)|radeon(\(tm\))? (graphics|vega|hd|r[2-7])|geforce (gt |mx|[89]\d\dm?)/i;
+
+// O que a placa de vídeo aguenta: 'high', 'low' (placa integrada) ou null (sem 3D, ou 3D desenhado pelo processador: a página usa as fotos).
+// ?3d=high ou ?3d=low liga o 3D de qualquer jeito, para testar em máquina sem placa de vídeo.
+export function gpuLevel() {
+    const forced = ['high', 'low'].find(level => level === new URLSearchParams(window.location.search).get('3d'));
     try {
-        const canvas = document.createElement('canvas');
-        return Boolean(canvas.getContext('webgl2'));
-    } catch { return false; }
+        const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !forced });
+        if (!gl) return null;
+        let name = String(gl.getParameter(gl.RENDERER));
+        if (/webkit/i.test(name)) name = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        if (forced) return forced;
+        if (SOFTWARE.test(name)) return null;
+        return MODEST.test(name) || (navigator.hardwareConcurrency || 8) <= 4 ? 'low' : 'high';
+    } catch { return null; }
 }
+
+// Safari antigo ignora as opções do createImageBitmap e o rótulo sairia de ponta-cabeça.
+const SAFARI = /^((?!chrome|android|crios|fxios).)*safari/i;
+
+// A imagem do rótulo é decodificada fora da linha principal, para não travar a página na abertura.
+async function loadLabel(url) {
+    if (typeof createImageBitmap !== 'function' || SAFARI.test(navigator.userAgent)) return new TextureLoader().loadAsync(url);
+    const file = await (await fetch(url)).blob();
+    const texture = new Texture(await createImageBitmap(file, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+    texture.flipY = false;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+// Passos de economia quando os quadros atrasam: nitidez e quantidade de fios.
+const SAVING = [{ sharp: 1, hair: 1 }, { sharp: 0.84, hair: 0.72 }, { sharp: 0.7, hair: 0.52 }, { sharp: 0.58, hair: 0.4 }];
+const nextFrame = () => new Promise(resolve => { requestAnimationFrame(resolve); });
 
 export class HairFiberStage {
     constructor({ canvas, root, ruler, backdrop, label, doses, still = false, quality }) {
@@ -49,11 +78,16 @@ export class HairFiberStage {
         this.presence = [1, 0, 0];
         this.stops = [];
         this.covers = [];
+        this.fogs = [];
+        this.radii = []; // tamanho já escrito em cada botão das esferas
         this.lost = false;
         this.quality = quality;
         this.lastRy = 0;
         this.lastSpeed = 0;
         this.entry = still ? 1 : 0;
+        this.y = 0; // rolagem, lida uma vez por quadro
+        this.stirred = 0; // último instante em que alguém mexeu na página
+        this.saving = { step: 0, count: 0, total: 0, before: 0, useless: 0 };
     }
 
     async start() {
@@ -65,7 +99,7 @@ export class HairFiberStage {
         renderer.setClearColor(0x000000, 0);
         this.canvas.addEventListener('webglcontextlost', this.onLost);
 
-        const texture = await new TextureLoader().loadAsync(this.labelUrl);
+        const texture = await loadLabel(this.labelUrl);
         if (this.gone) { texture.dispose(); return; }
         texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -115,7 +149,8 @@ export class HairFiberStage {
         scene.add(this.hero.group);
         this.doses = createDoses(this.items);
         scene.add(this.doses.group);
-        this.strands = createStrands(this.quality === 'low' ? 420 : this.phoneFirst() ? 680 : 1100, this.phoneFirst() ? 130 : 170);
+        const full = this.phoneFirst() ? 680 : 840;
+        this.strands = createStrands(this.quality === 'low' ? Math.round(full * 0.68) : full, 130, full);
         this.strands.uniforms.uMotion.value = this.still ? 0 : 1;
         scene.add(this.strands.mesh);
 
@@ -130,11 +165,28 @@ export class HairFiberStage {
         this.measure();
         this.now = { ...this.target(), bgColor: undefined };
         this.color = new Color(this.now.bg);
-        renderer.compile(scene, this.camera);
+        await this.warm();
+        if (this.gone || this.lost) return;
         this.last = performance.now();
-        this.frames = { count: 0, total: 0 };
+        this.stir();
         if (!this.manual) this.request = requestAnimationFrame(this.tick);
     }
+
+    // Prepara tudo antes de mostrar, uma peça por quadro, com a foto ainda na tela: nada engasga na primeira vez que aparece.
+    async warm() {
+        const { renderer, scene, camera } = this;
+        await renderer.compileAsync(scene, camera);
+        const parts = [this.strands.mesh, this.pots[0].rig, this.hero.group, this.doses.group];
+        for (const part of parts) {
+            if (this.gone || this.lost) return;
+            parts.forEach(item => { item.visible = item === part; });
+            renderer.render(scene, camera);
+            await nextFrame();
+        }
+        parts.forEach(item => { item.visible = true; });
+    }
+
+    stir() { this.stirred = performance.now(); }
 
     phoneFirst() { return window.matchMedia(PHONE).matches; }
 
@@ -143,6 +195,7 @@ export class HairFiberStage {
         const width = this.canvas.clientWidth || window.innerWidth;
         const height = this.canvas.clientHeight || window.innerHeight;
         const frame = this.ruler?.offsetHeight || height;
+        this.viewHeight = window.innerHeight;
         if (width === this.width && height === this.height && frame === this.frameHeight) return;
         this.width = width;
         this.height = height;
@@ -154,17 +207,27 @@ export class HairFiberStage {
         const tall = height / this.unit;
         this.camera.fov = MathUtils.radToDeg(Math.atan(tall / 2 / DISTANCE)) * 2;
         this.camera.position.y = (VIEW - tall) / 2;
-        this.ratio = Math.min(this.ratio || 9, window.devicePixelRatio || 1, this.phone ? 2 : 1.75);
-        this.renderer.setPixelRatio(this.ratio);
-        this.renderer.setSize(width, height, false);
+        this.sharpen();
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.dirty = true;
     }
 
+    // Nitidez: a da tela, com teto de pontos desenhados (tela 4K não quadruplica o trabalho) e menos a economia em vigor.
+    sharpen() {
+        const { sharp, hair } = SAVING[this.saving.step];
+        const budget = this.quality === 'low' ? 2.1e6 : 3.7e6;
+        const top = Math.min(window.devicePixelRatio || 1, this.phone ? 2 : 1.5, Math.sqrt(budget / (this.width * this.height)));
+        this.ratio = Math.max(Math.min(top, this.phone ? 1.1 : 0.55), top * sharp);
+        this.renderer.setDrawingBufferSize(this.width, this.height, this.ratio);
+        this.strands.setShare(hair);
+    }
+
     measure() {
         this.dirty = false;
+        this.stir();
         const top = window.scrollY;
+        this.y = top;
         const place = node => node.getBoundingClientRect().top + top;
         this.stops = [...this.root.querySelectorAll('[data-scene]')]
             .map(node => ({ at: place(node), scene: sceneFor(node.dataset.scene, this.phone), name: node.dataset.scene, pinned: node.closest('.hf-label, .hf-inside') }))
@@ -191,11 +254,18 @@ export class HairFiberStage {
         this.film = film ? place(film) : Infinity;
         this.covers = [...this.root.querySelectorAll('[data-cover]')].map(node => ({ from: place(node), to: place(node) + node.offsetHeight }));
         this.stops.forEach(stop => { stop.color = new Color(stop.scene.bg); });
+        // Guardadas aqui para nenhum quadro precisar perguntar posições ao navegador.
+        const shop = this.root.querySelector('[data-scene="kit"]')?.closest('section');
+        this.kitTop = shop ? place(shop) : null;
+        const pin = this.doseNodes[0]?.closest('.hf-pin');
+        this.pinEnd = pin ? place(pin.parentElement) + pin.parentElement.offsetHeight - pin.offsetHeight : Infinity;
+        this.fogs = [...this.root.querySelectorAll('.hf-hero-foot, .hf-hair-box, .hf-step')];
+        this.css = '';
     }
 
     covered() {
-        const from = window.scrollY;
-        const to = from + window.innerHeight;
+        const from = this.y;
+        const to = from + this.viewHeight;
         let reached = from;
         for (const cover of this.covers) if (cover.from <= reached + 1 && cover.to > reached) reached = cover.to;
         return reached >= to;
@@ -204,7 +274,7 @@ export class HairFiberStage {
     target() {
         const { stops } = this;
         if (!stops.length) return sceneFor('hero', this.phone);
-        const at = window.scrollY + this.frameHeight / 2;
+        const at = this.y + this.frameHeight / 2;
         let i = 0;
         while (i < stops.length - 1 && stops[i + 1].at <= at) i += 1;
         const a = stops[i];
@@ -213,7 +283,7 @@ export class HairFiberStage {
         const out = {};
         for (const key of Object.keys(a.scene)) if (key !== 'bg') out[key] = a.scene[key] + (b.scene[key] - a.scene[key]) * t;
         out.bg = a.scene.bg;
-        this.goalColor = a.color.clone().lerp(b.color, smooth(0.25, 0.75, t));
+        this.goalColor = (this.goalColor || new Color()).lerpColors(a.color, b.color, smooth(0.25, 0.75, t));
         // O texto só aparece com a cena parada: nada de letra atravessando o pote. No meio do caminho, 'indo'.
         const stop = t > 0.5 ? b : a;
         const opening = b.name === 'doses' && a.name !== 'doses' && t > 0.5 && t < 0.86;
@@ -224,13 +294,13 @@ export class HairFiberStage {
 
     settled(stop) {
         if (!stop.pinned) return true;
-        const y = window.scrollY;
+        const { y } = this;
         return y > stop.from - this.frameHeight * 0.12 && (stop.name === 'doses' || y < stop.to + this.frameHeight * 0.05);
     }
 
     // Durante o filme a barra de compra sai da frente.
     watchFilm() {
-        const on = window.scrollY + this.frameHeight * 0.92 > this.film;
+        const on = this.y + this.frameHeight * 0.92 > this.film;
         if (on !== this.onFilm) { this.onFilm = on; this.root.toggleAttribute('data-film', on); }
     }
 
@@ -248,6 +318,7 @@ export class HairFiberStage {
         this.onDown = event => {
             if (event.button > 0 || interactive(event)) return;
             const p = toWorld(event);
+            this.stir();
             Object.assign(this.pointer, { x: p.x, y: p.y, inside: 1 });
             if (!overPot(event, event.pointerType === 'mouse' ? 1.05 : 1.25)) return;
             this.spin.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: event.clientX, when: performance.now(), moved: 0 };
@@ -256,6 +327,7 @@ export class HairFiberStage {
         };
         this.onMove = event => {
             const p = toWorld(event);
+            this.stir();
             this.pointer.vx += (p.x - this.pointer.x) * 0.5;
             Object.assign(this.pointer, { x: p.x, y: p.y, inside: 1 });
             const { drag } = this.spin;
@@ -282,7 +354,7 @@ export class HairFiberStage {
             this.spin.idle = 0;
             delete root.dataset.dragging;
         };
-        this.onLeave = () => { this.pointer.inside = 0; };
+        this.onLeave = () => { this.pointer.inside = 0; this.stir(); };
         root.addEventListener('pointerdown', this.onDown);
         window.addEventListener('pointermove', this.onMove, { passive: true });
         window.addEventListener('pointerup', this.onUp);
@@ -298,6 +370,7 @@ export class HairFiberStage {
     shake() {
         if (this.still || this.now.lid > 0.05) return;
         this.hop.t = 0;
+        this.stir();
         this.physics.wake();
         for (let i = 0; i < COUNT * 2; i += 1) {
             this.physics.v[i * 3] += (Math.random() - 0.5) * 2.4;
@@ -306,40 +379,47 @@ export class HairFiberStage {
         }
     }
 
-    setHair(shape, color) { this.strands?.setShape(shape); this.strands?.setColor(color); this.push = this.still ? 0 : 0.6; }
+    setHair(shape, color) { this.strands?.setShape(shape); this.strands?.setColor(color); this.push = this.still ? 0 : 0.6; this.stir(); }
 
-    setKit(count) { this.kitCount = count; }
+    setKit(count) { this.kitCount = count; this.stir(); }
 
-    setDose(index) { this.chosenDose = index; }
+    setDose(index) { this.chosenDose = index; this.stir(); }
 
     // ---- quadro a quadro ----
     tick = stamp => {
         if (this.gone || this.lost) return;
         this.request = requestAnimationFrame(this.tick);
-        const passed = clamp((stamp - this.last) / 1000, 0, 0.1); // o carimbo do quadro pode vir de antes do último
-        this.last = stamp;
-        if (document.hidden) return;
+        if (document.hidden) { this.last = stamp; return; }
+        const y = window.scrollY;
+        if (y !== this.y) { this.y = y; this.stir(); }
         if (this.dirty) this.measure();
         this.watchFilm();
         if (this.covered()) { this.resting = true; return; }
-        if (this.resting) { this.resting = false; this.snap = true; return; }
-        this.adapt(passed);
+        if (this.resting) { this.resting = false; this.snap = true; this.last = stamp; this.stir(); return; }
+        const passed = clamp((stamp - this.last) / 1000, 0, 0.1); // o carimbo do quadro pode vir de antes do último
+        // Ninguém mexendo: metade dos quadros basta para o balanço do cabelo. Com movimento reduzido, nem isso.
+        const quiet = stamp - this.stirred > 1200 && this.entry >= 1 && !this.spin.drag && Math.abs(this.spin.speed) < 0.05;
+        if (quiet && (this.still || passed < 0.025)) return;
+        this.last = stamp;
+        if (quiet) Object.assign(this.saving, { count: 0, total: 0 });
+        else this.adapt(passed);
         this.frame(passed);
     };
 
-    // Aparelho lento: baixa a nitidez aos poucos em vez de travar a rolagem.
+    // Quadros atrasando: economiza um passo por vez em vez de travar a rolagem.
     adapt(passed) {
-        this.frames.count += 1;
-        this.frames.total += passed;
-        if (this.frames.count < 40) return;
-        const average = this.frames.total / this.frames.count;
-        this.frames = { count: 0, total: 0 };
-        const floor = this.phone ? 1.1 : 0.8;
-        if (average > 0.026 && this.ratio > floor) {
-            this.ratio = Math.max(floor, this.ratio * 0.8);
-            this.renderer.setPixelRatio(this.ratio);
-            this.renderer.setSize(this.width, this.height, false);
-        }
+        const { saving } = this;
+        saving.count += 1;
+        if (saving.count > 2) saving.total += Math.min(passed, 0.05); // os dois primeiros ainda pagam a troca de tamanho; um soluço isolado pesa pouco
+        if (saving.count < 24) return;
+        const average = saving.total / (saving.count - 2);
+        Object.assign(saving, { count: 0, total: 0 });
+        if (saving.done || average < 0.0205) { saving.before = 0; return; }
+        // Economizar não mudou nada: quem segura é o navegador (bateria fraca, tela de 30 quadros). Devolve a nitidez.
+        if (saving.before && average < 0.045 && average > saving.before * 0.93) saving.useless += 1;
+        if (saving.useless > 1) Object.assign(saving, { step: Math.max(0, saving.step - 2), done: true });
+        else if (saving.step < SAVING.length - 1) { saving.step += 1; saving.before = average; } else return;
+        this.sharpen();
     }
 
     frame(dt, fixed) {
@@ -356,7 +436,8 @@ export class HairFiberStage {
                 this.css = css;
                 this.backdrop.style.backgroundColor = css;
                 const [r, g, b] = [1, 3, 5].map(at => parseInt(css.slice(at, at + 2), 16));
-                this.root.style.setProperty('--fog', `rgba(${r}, ${g}, ${b}, .8)`); // fosco atrás dos textos, sempre na cor do fundo
+                const fog = `rgba(${r}, ${g}, ${b}, .92)`; // fosco atrás dos textos, sempre na cor do fundo
+                this.fogs.forEach(node => node.style.setProperty('--fog', fog));
             }
         }
         this.entry = Math.min(1, this.entry + dt / 2.4);
@@ -393,13 +474,12 @@ export class HairFiberStage {
         const rz = now.rz + jolt * 0.09;
         const x = now.x * this.halfWidth;
         // No trecho da compra os potes rolam junto com a página.
-        this.kitSection ||= this.root.querySelector('[data-scene="kit"]')?.closest('section');
-        const dock = this.kitSection && !fixed ? -clamp(this.kitSection.getBoundingClientRect().top / this.unit, -20, 20) * smooth(0.5, 1, now.kit) : 0;
+        const dock = this.kitTop !== null && !fixed ? -clamp((this.kitTop - this.y) / this.unit, -20, 20) * smooth(0.5, 1, now.kit) : 0;
         this.potY = now.y + dock;
         // No celular a mecha sobe junto com as perguntas do fio e o pote vem logo abaixo delas, sem passar por trás do texto.
-        const gone = this.hair && !fixed ? window.scrollY - this.hair.from : 0;
+        const gone = this.hair && !fixed ? this.y - this.hair.from : 0;
         this.hairRide = clamp(gone / this.unit, 0, 14);
-        if (gone > 0 && gone < this.frameHeight * 1.2) this.potY = Math.min(this.potY, VIEW / 2 - (this.hair.bottom - window.scrollY) / this.unit - 0.3 - now.h / 2);
+        if (gone > 0 && gone < this.frameHeight * 1.2) this.potY = Math.min(this.potY, VIEW / 2 - (this.hair.bottom - this.y) / this.unit - 0.3 - now.h / 2);
         const y = this.potY + Math.abs(jolt) * 0.12 * scale;
 
         // Kit: um, dois ou três potes.
@@ -493,8 +573,7 @@ export class HairFiberStage {
         const open = clamp(now.open);
         const centerX = now.capX * this.halfWidth;
         // No fim do trecho preso, cápsula e esferas sobem junto com o texto.
-        const pin = this.doseNodes[0]?.closest('.hf-pin');
-        const lift = pin ? clamp(-pin.getBoundingClientRect().top / this.unit, 0, 20) : 0;
+        const lift = clamp((this.y - this.pinEnd) / this.unit, 0, 20);
         if (hero.group.visible) {
             const k = smooth(0, 1, cap);
             const from = this.flights[0].spot.clone().applyMatrix4(main.tilt.matrixWorld);
@@ -517,7 +596,7 @@ export class HairFiberStage {
         this.doses.group.scale.setScalar(now.doseSize);
         this.doses.update(amount, this.chosenDose, this.time, dt, motion);
         // Os botões e nomes em HTML acompanham cada esfera.
-        if (this.doseNodes.length && (amount > 0 || this.dosesShown)) {
+        if (this.doseNodes.length && (amount > 0.8 || this.dosesShown)) {
             const { unit } = this;
             const eye = this.camera.position.y;
             this.doseNodes.forEach((node, i) => {
@@ -526,7 +605,8 @@ export class HairFiberStage {
                 const near = DISTANCE / (DISTANCE - 0.4 - dz * now.doseSize); // o que está mais perto parece maior
                 const px = this.width / 2 + (centerX + dx * now.doseSize) * near * unit;
                 const py = this.frameHeight / 2 - (eye + (now.capY + lift + dy * now.doseSize - eye) * near - lift) * unit;
-                node.style.setProperty('--r', `${(this.doses.spots[i].r * now.doseSize * near * unit).toFixed(1)}px`);
+                const r = Math.round(this.doses.spots[i].r * now.doseSize * near * unit);
+                if (r !== this.radii[i]) { this.radii[i] = r; node.style.setProperty('--r', `${r}px`); }
                 node.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
             });
             const shown = amount > 0.86;
@@ -558,7 +638,7 @@ export class HairFiberStage {
         strands.update(dt, this.still);
         u.uWidth.value *= now.hangWide;
         u.uCurl.value *= this.phone ? 1 : 1.3;
-        u.uThick.value = 0.0052 * (this.phone ? 1 : 1.15) * MathUtils.lerp(1, 1.25, u.uHang.value);
+        u.uThick.value = 0.0052 * (this.phone ? 1 : 1.32) * strands.fuller * MathUtils.lerp(1, 1.25, u.uHang.value);
     }
 
     dispose() {

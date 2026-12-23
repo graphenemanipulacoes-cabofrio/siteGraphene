@@ -21,21 +21,19 @@ const capProfile = steps => [
     new Vector2(R, 0.07), new Vector2(R * 0.985, 0.08), new Vector2(R, 0.09), ...dome(R, H, true, steps),
 ];
 
-function merge(geometries) {
-    const parts = geometries.map(item => item.toNonIndexed());
-    const size = parts.reduce((sum, item) => sum + item.attributes.position.count, 0);
-    const position = new Float32Array(size * 3);
-    const normal = new Float32Array(size * 3);
+// Junta as duas metades sem repetir pontos: cada um é calculado uma vez só por cápsula.
+function merge(parts) {
+    const joined = name => new Float32Array(parts.flatMap(item => [...item.attributes[name].array]));
+    const index = [];
     let offset = 0;
     for (const part of parts) {
-        position.set(part.attributes.position.array, offset);
-        normal.set(part.attributes.normal.array, offset);
-        offset += part.attributes.position.array.length;
-        part.dispose();
+        for (const value of part.index.array) index.push(value + offset);
+        offset += part.attributes.position.count;
     }
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(position, 3));
-    geometry.setAttribute('normal', new BufferAttribute(normal, 3));
+    geometry.setAttribute('position', new BufferAttribute(joined('position'), 3));
+    geometry.setAttribute('normal', new BufferAttribute(joined('normal'), 3));
+    geometry.setIndex(index);
     return geometry;
 }
 
@@ -46,7 +44,7 @@ const goldMaterial = extra => new MeshPhysicalMaterial({
 const UP = new Vector3(0, 1, 0);
 
 export function createCapsules() {
-    const halves = [new LatheGeometry(bodyProfile(7), 22), new LatheGeometry(capProfile(7), 22)];
+    const halves = [new LatheGeometry(bodyProfile(6), 20), new LatheGeometry(capProfile(6), 20)];
     const geometry = merge(halves);
     halves.forEach(item => item.dispose());
     const material = goldMaterial();

@@ -1,6 +1,5 @@
 // A mecha: o desenho de fios do rótulo sai do papel. Cada fio é uma fita fina, curvada na placa de vídeo.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three';
-
+import { BufferAttribute, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three';
 
 // Formato de cada fio: abertura da mecha, tamanho e quantidade de ondas, soltura e quebra do desenho.
 export const HAIR_SHAPES = {
@@ -136,14 +135,20 @@ const fragmentShader = /* glsl */`
         #include <colorspace_fragment>
     }`;
 
-export function createStrands(count, SEGMENTS) {
+// Uma fita só na memória, repetida para cada fio com a sua semente e a sua mecha. full: quantos fios a mecha completa tem.
+export function createStrands(count, SEGMENTS, full = count) {
     const line = SEGMENTS + 1;
-    const vertices = count * line * 2;
-    const along = new Float32Array(vertices);
-    const side = new Float32Array(vertices);
-    const seed = new Float32Array(vertices * 4);
-    const clump = new Float32Array(vertices * 3);
-    const index = new Uint32Array(count * SEGMENTS * 6);
+    const along = new Float32Array(line * 2);
+    const side = new Float32Array(line * 2);
+    const index = [];
+    for (let i = 0; i < line; i += 1) {
+        const a = i * 2;
+        along.fill(i / SEGMENTS, a, a + 2);
+        side.set([-1, 1], a);
+        if (i < SEGMENTS) index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const seed = new Float32Array(count * 4);
+    const clump = new Float32Array(count * 3);
     let state = 11;
     const random = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
     const GROUPS = 25;
@@ -152,34 +157,19 @@ export function createStrands(count, SEGMENTS) {
         const radius = Math.sqrt((i + 0.4) / GROUPS);
         return [Math.cos(angle) * radius, Math.sin(angle) * radius, random()];
     });
-    let v = 0; let f = 0;
     for (let s = 0; s < count; s += 1) {
         const angle = random() * Math.PI * 2;
         const radius = Math.sqrt(random());
-        const values = [Math.cos(angle) * radius, Math.sin(angle) * radius, random(), random()];
-        const group = groups[s % groups.length];
-        for (let i = 0; i < line; i += 1) {
-            for (const edge of [-1, 1]) {
-                along[v] = i / SEGMENTS;
-                side[v] = edge;
-                seed.set(values, v * 4);
-                clump.set(group, v * 3);
-                v += 1;
-            }
-            if (i < SEGMENTS) {
-                const a = v - 2;
-                index.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], f);
-                f += 6;
-            }
-        }
+        seed.set([Math.cos(angle) * radius, Math.sin(angle) * radius, random(), random()], s * 4);
+        clump.set(groups[s % GROUPS], s * 3);
     }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices * 3), 3));
+    const geometry = new InstancedBufferGeometry();
     geometry.setAttribute('along', new BufferAttribute(along, 1));
     geometry.setAttribute('side', new BufferAttribute(side, 1));
-    geometry.setAttribute('seed', new BufferAttribute(seed, 4));
-    geometry.setAttribute('clump', new BufferAttribute(clump, 3));
-    geometry.setIndex(new BufferAttribute(index, 1));
+    geometry.setAttribute('seed', new InstancedBufferAttribute(seed, 4));
+    geometry.setAttribute('clump', new InstancedBufferAttribute(clump, 3));
+    geometry.setIndex(index);
+    geometry.instanceCount = count;
 
     const shape = { ...HAIR_SHAPES.ondulado };
     let wanted = HAIR_SHAPES.ondulado;
@@ -200,6 +190,9 @@ export function createStrands(count, SEGMENTS) {
     return {
         mesh,
         uniforms,
+        fuller: 1,
+        // Aparelho lento: menos fios, um pouco mais grossos, para a mecha não ficar rala.
+        setShare(share) { geometry.instanceCount = Math.round(count * share); this.fuller = (full / geometry.instanceCount) ** 0.6; },
         setShape(name) { wanted = HAIR_SHAPES[name] || wanted; },
         setColor(name) { if (HAIR_COLORS[name]) wantedColors = HAIR_COLORS[name].map(value => new Color(value)); },
         // Passa de um tipo de fio para o outro aos poucos.
