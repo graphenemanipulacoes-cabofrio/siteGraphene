@@ -40,22 +40,30 @@ const vertexShader = /* glsl */`
     varying float vCover;
 
     const float TAU = 6.2831853;
+    float gSlide = 0.0; // quanto o fio já escorregou para fora do pote
+    float gHung = 0.0; // 0: em volta do pote; 1: mecha solta
 
     // Mecha em volta do pote: cruza a base, dá a volta por trás e passa sobre a tampa, sem tapar o nome do produto.
-    vec3 orbit(float t) {
-        float angle = -2.35 + t * 10.4 + uSpin;
+    // Por trás ela sobe só na altura do rótulo: vista através do vidro, parecia estar dentro do pote.
+    // Passou do fim da volta (t > 1), o fio segue por cima da tampa e sai pelo alto da tela.
+    vec3 orbit(float way) {
+        float t = min(way, 1.0);
+        float past = max(way - 1.0, 0.0);
+        float bend = 0.06 * (1.0 - exp(-past / 0.06));
+        float angle = -2.35 + (t + bend) * 10.4 + uSpin;
         float side = abs(sin(angle));
         float radius = 1.3 + 0.36 * side * side + 0.5 * pow(max(0.0, t * 2.0 - 1.35), 2.0) + 0.55 * pow(max(0.0, 0.32 - t * 2.0), 2.0) * 4.0;
-        float height = -0.02 + 2.92 * smoothstep(0.2, 0.84, t) + 0.55 * (t - 0.5) + 1.6 * pow(max(0.0, t - 0.86), 1.4) * 3.0;
+        float place = t + uSpin / 10.4; // a subida acompanha o lugar em volta do pote, mesmo com ele girado
+        float height = -0.02 + 1.5 * smoothstep(0.16, 0.5, place) + 1.42 * smoothstep(0.6, 0.86, place) + 0.55 * (t - 0.5) + 1.6 * pow(max(0.0, t - 0.86), 1.4) * 3.0;
         vec3 outward = vec3(sin(angle), 0.0, cos(angle));
         vec3 center = outward * radius;
-        center.y = height;
-        float open = pow(sin(3.14159 * clamp(t, 0.0, 1.0)), 0.7);
-        float loose = 1.0 + 1.7 * pow(seed.z, 9.0);
-        float a = seed.x * loose + 0.5 * sin(t * 13.0 + seed.z * TAU) * (loose - 0.8);
-        center += outward * a * 0.15 * open;
-        center.y += (seed.y * 0.27 * loose + 0.1 * sin(t * 9.0 + seed.w * TAU) * (loose - 0.75)) * open + 0.035 * sin(uTime * 0.8 + t * 7.0 + seed.z * 2.0) * open * uMotion;
-        center += outward * 0.03 * sin(uTime * 0.7 + t * 9.0) * open * uMotion;
+        center.y = height + 3.6 * past + 14.4 * (past - bend);
+        float open = pow(sin(3.14159 * clamp(way - gSlide, 0.0, 1.0)), 0.7);
+        float loose = 1.0 + 1.7 * pow(seed.z, 9.0) * smoothstep(-0.5, 0.35, outward.z);
+        float a = seed.x * loose + 0.5 * sin(way * 13.0 + seed.z * TAU) * (loose - 0.8);
+        center += outward * max(a, -1.2) * 0.15 * open; // nenhum fio entra no vidro
+        center.y += (seed.y * 0.27 * loose + 0.1 * sin(way * 9.0 + seed.w * TAU) * (loose - 0.75)) * open + 0.035 * sin(uTime * 0.8 + way * 7.0 + seed.z * 2.0) * open * uMotion;
+        center += outward * 0.03 * sin(uTime * 0.7 + way * 9.0) * open * uMotion;
         return center;
     }
 
@@ -89,17 +97,18 @@ const vertexShader = /* glsl */`
     }
 
     vec3 path(float t) {
-        if (uHang >= 0.999) return hang(t);
-        vec3 around = (uPot * vec4(orbit(t), 1.0)).xyz;
-        if (uHang <= 0.001) return around;
-        float k = smoothstep(0.0, 1.0, clamp(uHang * 1.5 - t * 0.5, 0.0, 1.0));
-        return mix(around, hang(t), k);
+        return gHung > 0.5 ? hang(t) : (uPot * vec4(orbit(t + gSlide), 1.0)).xyz;
     }
 
     void main() {
         float body = clump.w; // fios de corpo: largos e escuros, no miolo, para o fundo não aparecer entre os outros
-        float last = uGrow - fract(seed.w * 7.3) * mix(0.13, 0.05, uHang) * step(0.001, uGrow - 0.2) - body * 0.1 * uGrow;
-        float t = mix(uFrom + seed.w * 0.07 * (1.0 - uHang), max(last, uFrom), along);
+        // Do pote para a mecha solta, cada fio sai pelo próprio caminho e só depois cai do alto: nunca corta o pote.
+        float turn = clamp(uHang * 1.25 - seed.z * 0.25, 0.0, 1.0);
+        gHung = step(0.5, turn);
+        gSlide = 1.6 * pow(turn * 2.0, 1.4) * (1.0 - gHung);
+        float grow = uGrow * mix(1.0, smoothstep(0.0, 1.0, turn * 2.0 - 1.0), gHung);
+        float last = grow - fract(seed.w * 7.3) * mix(0.13, 0.05, gHung) * smoothstep(0.1, 0.35, grow) - body * 0.1 * grow;
+        float t = mix(uFrom + seed.w * 0.07 * (1.0 - gHung), max(last, uFrom), along);
         vec3 p = path(t);
         vec4 viewP = modelViewMatrix * vec4(p, 1.0);
         vec4 viewQ = modelViewMatrix * vec4(path(t + 0.003), 1.0);
@@ -107,7 +116,7 @@ const vertexShader = /* glsl */`
         vec3 toEye = normalize(-viewP.xyz);
         vec3 across = normalize(cross(tangent, toEye));
         float taper = smoothstep(0.0, 0.05, along) * smoothstep(1.0, mix(0.8, 0.5, body), along);
-        float thick = uThick * (0.6 + 0.8 * seed.w) * (1.0 + 0.4 * uHang * (1.0 - uClump)) * mix(1.0, 4.2, body) * mix(0.2, 1.0, taper);
+        float thick = uThick * (0.6 + 0.8 * seed.w) * (1.0 + 0.4 * gHung * (1.0 - uClump)) * mix(1.0, 4.2, body) * mix(0.2, 1.0, taper);
         // Borda macia: a fita ganha uma folga de cada lado e o fio mais fino que um ponto clareia em vez de virar serrilhado.
         float dot1 = -viewP.z / (projectionMatrix[1][1] * uHalf);
         float radius = thick / dot1;
@@ -120,9 +129,9 @@ const vertexShader = /* glsl */`
         vAlong = t;
         float deep = length(seed.xy); // miolo da mecha mais escuro que a superfície
         vShade = (0.8 + 0.3 * fract(seed.w * 13.7 + seed.z * 3.1)) * (0.92 + 0.16 * clump.z);
-        vShade *= mix(0.74 + 0.3 * deep, 1.0, uHang * (1.0 - uClump));
-        vShade *= mix(1.0, 0.6 + 0.42 * smoothstep(-0.55, 0.4, p.z), uHang);
-        vShade *= 1.0 - uHang * 0.2 * smoothstep(-0.2, 1.0, (p.x - uHangAt.x) / uWidth); // luz vem da esquerda
+        vShade *= mix(0.74 + 0.3 * deep, 1.0, gHung * (1.0 - uClump));
+        vShade *= mix(1.0, 0.6 + 0.42 * smoothstep(-0.55, 0.4, p.z), gHung);
+        vShade *= 1.0 - gHung * 0.2 * smoothstep(-0.2, 1.0, (p.x - uHangAt.x) / uWidth); // luz vem da esquerda
         vShade *= mix(1.0, 0.62, body);
         gl_Position = projectionMatrix * viewP;
     }`;
@@ -291,15 +300,15 @@ export function createStrands(count, fine = 1, full = count) {
             uniforms.uFluff.value = shape.fluff;
             uniforms.uWidth.value = shape.width;
             uniforms.uTip.value = shape.tip;
-            if (hanging !== uniforms.uHang.value > 0.4) {
+            if (hanging !== uniforms.uHang.value > 0.5) {
                 hanging = !hanging;
                 settle(true);
             }
             this.fuller += ((full / shown) ** 0.6 - this.fuller) * k;
             // Mecha em volta do pote: sem cachos, o detalhe de ondulado basta.
-            const level = levels.find(item => (uniforms.uHang.value > 0.001 ? shape.turns : 3) <= item.turns);
+            const level = levels.find(item => (uniforms.uHang.value > 0.999 ? shape.turns : Math.max(uniforms.uHang.value > 0.001 ? shape.turns : 3, 3)) <= item.turns);
             // Fio liso já sai na ordem certa: só os de corpo precisam de miolo. Cacho passa na frente de si mesmo: todos precisam.
-            const solid = uniforms.uHang.value > 0.4 && wanted.clump > 0.6;
+            const solid = uniforms.uHang.value > 0.5 && wanted.clump > 0.6;
             uniforms.uSolid.value = solid ? 1 : 0;
             coreList.geometry.instanceCount = solid ? shown : bodies;
             softList.geometry.instanceCount = shown;

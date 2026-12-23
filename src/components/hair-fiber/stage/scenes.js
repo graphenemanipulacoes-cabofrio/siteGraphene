@@ -14,9 +14,9 @@ const PALE = '#e3eef2';
 const BLUE = '#c7dde6';
 
 const phone = {
-    hero: { y: -0.06, h: 4, /* no celular, y e h vêm de .hf-slot (CSS) */ rx: 0.1, ry: -0.16, hair: 1, bg: SKY },
+    hero: { y: -0.06, h: 4, /* no celular, y e h vêm de .hf-slot (CSS) */ rx: 0.1, ry: -0.16, hair: 1, hangTop: 5.8, hangWide: 1.55, bg: SKY },
     fio: { y: -8.4, h: 4.4, ry: 0.9, hair: 1, hang: 1, hangTop: 5.8, hangLength: 7, hangWide: 1.55, shadow: 0, bg: MILK },
-    frente: { y: 1.15, h: 5.6, rx: 0.06, ry: 0, hair: 1, from: 1, hang: 1, hangTop: 9, bg: HONEY },
+    frente: { y: 1.15, h: 5.6, rx: 0.06, ry: 0, hair: 0, hang: 1, hangTop: 11, hangLength: 7, hangWide: 1.55, bg: HONEY },
     formula: { y: 2.95, h: 8.6, rx: 0.02, ry: 1.84, sway: 0.2, bg: HONEY },
     lote: { y: 2.95, h: 8.6, rx: 0.02, ry: -1.95, sway: 0.2, bg: HONEY },
     abre: { y: -2.15, h: 4.1, rx: 0.2, ry: -6.283, lid: 1, spill: 0.25, bg: PALE },
@@ -27,9 +27,9 @@ const phone = {
 };
 
 const desktop = {
-    hero: { x: 0.44, y: -0.4, h: 7, rx: 0.1, ry: -0.2, hair: 1, bg: SKY },
+    hero: { x: 0.44, y: -0.4, h: 7, rx: 0.1, ry: -0.2, hair: 1, hangX: 0.42, hangTop: 5.9, hangLength: 9.8, hangWide: 3.3, bg: SKY },
     fio: { x: 0.9, y: -9.6, h: 6, ry: 0.9, hair: 1, hang: 1, hangX: 0.42, hangTop: 5.9, hangLength: 9.8, hangWide: 3.3, shadow: 0, bg: MILK },
-    frente: { x: 0.4, y: -0.2, h: 8.2, rx: 0.06, ry: -0.06, hair: 1, from: 1, hang: 1, hangX: 0.42, hangTop: 9, bg: HONEY },
+    frente: { x: 0.4, y: -0.2, h: 8.2, rx: 0.06, ry: -0.06, hair: 0, hang: 1, hangX: 0.42, hangTop: 11, hangLength: 9.8, hangWide: 3.3, bg: HONEY },
     formula: { x: 0.4, y: 1.2, h: 12.6, rx: 0.02, ry: 1.84, sway: 0.2, bg: HONEY },
     lote: { x: 0.4, y: 1.2, h: 12.6, rx: 0.02, ry: -1.95, sway: 0.2, bg: HONEY },
     abre: { x: 0.4, y: -1.9, h: 5.8, rx: 0.2, ry: -6.283, lid: 1, spill: 0.25, bg: PALE },
