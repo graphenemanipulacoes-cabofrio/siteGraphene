@@ -10,6 +10,8 @@ export function ShippingEstimator({ subtotal, compact = false }) {
     const [draft, setDraft] = useState(zip);
     const { quote, error, loading } = useShippingQuote(zip, subtotal);
     const text = deliveryText(quote);
+    // CEP sendo digitado de novo: a resposta na tela é do CEP anterior, então some até recalcular.
+    const current = cleanZip(draft) === cleanZip(zip);
     const submit = event => {
         event.preventDefault();
         setZip(draft);
@@ -24,9 +26,9 @@ export function ShippingEstimator({ subtotal, compact = false }) {
             <a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noreferrer">Não sei meu CEP</a>
         </form>
         <div aria-live="polite">
-            {loading && <p className="ship-status"><LoaderCircle size={15} className="spin" aria-hidden="true" /> Calculando…</p>}
-            {error && <p className="ship-status is-error">{error}</p>}
-            {text && <div className="ship-result">
+            {current && loading && <p className="ship-status"><LoaderCircle size={15} className="spin" aria-hidden="true" /> Calculando…</p>}
+            {current && error && <p className="ship-status is-error">{error}</p>}
+            {current && text && <div className="ship-result">
                 <Truck size={18} aria-hidden="true" />
                 <div><strong>{text.title}</strong>{text.detail && <span>{text.detail}</span>}</div>
                 <b>{text.price || money(quote.amount)}</b>
